@@ -1,0 +1,65 @@
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+I wrote `packages/branchwitness-core/tests/oracle.pbt.test.ts`, and `pnpm test` passes: 12 tests, 0 failures, about 23 s. All 285 fast-check runs passed, and `scripts/check-core-boundaries.mjs` still passes.
+
+The suite uses only `StateWorkflowIR`. Fixed seeds are logged and `disposeZ3()` runs in `afterAll`. The claims hold only for the generated models and horizon K=6.
+
+- **P1a (BMC, 110 runs):** Z3 matched an independent state-graph oracle on `goalReachable`, `deadlockKind` and the reported trap state. The random mix was 44 NONE, 52 UNREACHABLE_GOAL and 14 REACHABLE_SOFT_LOCK, so none of the three kinds went untested.
+- **P1b (DAG, 110 runs):** Z3 matched a brute-force truth table on per-outcome reachability and on which outcomes diverge between a before and an after version. It also matched on the divergence kind and on reachability before and after. The after version has one mutated binding. 99 runs had divergences and 11 had none.
+- **P2 (MUS, 25 DAG + 25 BMC workflows):** every returned MUS has `isDeletionMinimal` true, is unsatisfiable on its own, and becomes satisfiable when any single clause is dropped. I ran 25 of each kind rather than 25 total.
+- **P3 (repair gate, 40 random runs plus hand-built cases):**
+  - On the random runs, each check's pass or fail equals the oracle's verdict.
+  - Deleting the exit guard, adding a shortcut, or making the goal trivially true gives `CONFIRMED_SPEC_VIOLATION` on Check 3.
+  - A valid repair gives `PROVEN_SAFE_SCOPED`.
+  - On the DAG side, changing an unrelated outcome is rejected on Check 3.
+
+I did not change any core source. The suite found no mismatches between Z3 and the oracles.
+
+I ticked 6.1, 6.2 and 6.3 in `tasks.md`. I marked 6.4 and 6.5 as in progress (`[~]`):
+- **6.4:** it asks for 200 or more runs per mode, and this suite runs 110.
+- **6.5:** the empty-MUS rule has no separate assertion.
+
+I did not touch 6.7 to 6.9. A short summary is saved at `.kiro/specs/branchwitness-core-and-adapters/pbt-summary.md`.

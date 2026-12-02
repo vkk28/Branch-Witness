@@ -10,6 +10,24 @@
 - Core skeleton, both standalone web apps, CLI, MCP server, and Kiro Power: https://github.com/vkk28/Branch-Witness
 - Companion Kiro Crew app (`branchwitness-watch`): https://github.com/vkk28/branchwitness-watch
 
+[![CI](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml/badge.svg)](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml) GitHub Actions runs the build, the core boundary check, 88 tests in 11 files, and 9 CLI smoke checks on every push.
+
+---
+
+## What's New in the Latest Release (try these first)
+
+Both live demos do something useful before you click anything.
+
+- **Zero-click boot, both apps.** CryptLock animates Z3's Ghost Playtester into the Room 1 soft-lock as soon as the solver finishes loading. Audio stays off until your first click or key press. TriageWitness compares the WHO v1.1 and v2.0 workbooks, replays the witness in both engines, and runs the owner-review repair gate automatically, so its Finding, Engine replay and Patch review sections are filled in when you arrive.
+- **Live MUS-guided repair synthesis, on maps and forms it has never seen.** Core turns the deletion-minimal MUS of a defect into candidate repairs. Every candidate goes through the 3-Check Repair Gate (UNSAT / SAT / UNSAT), and every survivor is replayed in a real runtime. A candidate is only *certified* if it passes all three checks **and** the replay.
+  - **CryptLock:** *Synthesize Verified Repair* works on any loaded room: the presets, a shared link, or a trap you draw in the Live Tile Editor. On Room 1 it first plays the rejected door-deleting candidate reaching Exit without the Altar Relic. It then applies the most surgical certified fix, a return arch that keeps the one-way Bone Gate, and animates the Ghost Playtester walking it in the real CryptEngine.
+  - **TriageWitness:** for any unreachable question in *Check one form* or the *Triage flowchart editor*, it tests single-clause relaxations of the MUS and shows the survivors as candidate patches "For Owner Review", each with a qualifying family interview. For WHO v2.0 `Id10304_a`, removing either of its two contradictory guards is certified. Relaxing the guard on `Id10334` instead is **rejected on Check 3: it would change when 18 other questions are asked** (`Id10308`, `Id10310`, `group_maternal`, `deliverytype` and others).
+- **Try the Catch-22 live.** Section 02 has a side-by-side mini-interview. WHO v1.1 and v2.0 each run in their own live `@getodk/xforms-engine 1.1.1` instance in your browser. *Load Z3 witness* shows `Id10304_a` asked in v1.1 and locked out in v2.0. *Set up the conflict* then lets you toggle `Id10305` and `Id10334` and watch the question stay locked no matter what you answer.
+- **3-Domain Skeleton Explorer.** The `@branchwitness/core · 3 domains` button in either app's header opens it. It shows three unrelated domains compiling to the same `StateWorkflowIR` and verifying live in the page's Z3 worker: a clinical flowchart (DAG), a 2D game level (BMC), and a finance escrow workflow (BMC). Flip escrow from v1 to v2 to see the arbitration soft-lock appear. Apply the bad "close without receipt" repair to watch Check 3 reject it. Ask it to synthesize a verified repair.
+- **Shareable rooms.** CryptLock's *Share Room URL* encodes any room, including ones you drew, as `#room=...`. Opening the link recomputes the proof in the recipient's browser; nothing but the layout is trusted, and malformed links are rejected.
+- **PR-ready verification reports.** TriageWitness exports a Markdown report with file SHA-256s, the Z3 5.4.1 scope, the MUS clauses, both engine replays, and the owner-review diff with its gate result.
+- **Cyanotype Night blueprint mode.** CryptLock has an optional Prussian-blue blueprint theme for the canvas and studio. The default stays Architectural Blueprint Light, and TriageWitness stays in its clinical light theme.
+
 ---
 
 ## Inspiration
@@ -29,22 +47,37 @@ BranchWitness is a client-side formal verification skeleton (`@branchwitness/cor
 - **Real dual-engine family-interview replay:** Displays the actual 6-answer witness Z3 synthesized (`Id10013=yes`, `Id10019=undetermined`, `Id10304=yes`, `Id10313=yes`, `Id10314=no`, `age_group=adult`) and replays it live in both `@getodk/xforms-engine 1.1.1` and `milkway/rxeval 0.1.2 WASM` — confirming both engines show `Id10304_a` on `v1.1` and hide it on `v2.0`.
 - **Verifying WHO's published fix (`3eb71a0`):** Compares `v2.0` against WHO's byte-identical upstream workbook at commit `3eb71a0`. TriageWitness proves `Id10304_a` is reachable again and 468 of 470 questions are unchanged — and unexpectedly catches that WHO's commit also altered when `Id10304` (the pain question itself) is asked, flagging that side effect for human review. Comparing Kiro's surgical patch against WHO's fix shows they use the identical expression on `Id10304_a` and differ only on `Id10304`.
 - **Single-form unreachability scan (`Check one form` tab & `branchwitness scan`):** Any ODK or KoboToolbox form author can upload a single `.xlsx` or `.xml` form (no before/after pair required) and scan every question for dead branches (~3 s for all 470 WHO binds).
+- **Candidate patches for owner review:** For each unreachable question, every single-clause relaxation of its MUS is gate-checked against all 470 modeled outcomes and replayed in real engines before it is shown (details above).
+- **Live Catch-22 mini-interview:** Two live `@getodk/xforms-engine` instances (v1.1 and v2.0) answer side by side as you click.
+- **XPath `NaN` semantics for numeric inputs:** An unanswered numeric question or a calculation over a blank operand is modeled as `NaN` (encoded as `-1`). Every relational comparison (`<`, `<=`, `>`, `>=`) against it is false, as in XPath 1.0. Without this, Z3 could treat a blank age as `0 < 12` and synthesize interviews that real engines reject.
+- **Markdown verification report export** for pull requests (file SHA-256, Z3 scope, MUS, engine replays, owner-review diff).
 - **Live dual-engine backtracking split & flowchart sandbox:** Replays a 3-step caregiver edit live in both engines to surface an `ENGINE_SPLIT_DETECTED` disagreement where `rxeval` retains a stale non-relevant value (`Id10334=yes`) that `@getodk/xforms-engine` clears, plus an editable Emergency Triage flowchart whose skip rules re-verify live in under 25 ms post-load.
 
 ### 2. CryptLock (`apps/crypt-lock`) — Architectural Blueprint 2D Dungeon Studio
-- Playable immediately with WASD / Arrow keys and procedural WebAudio SFX, plus a live tile editor.
+- Playable immediately with WASD / Arrow keys and procedural WebAudio SFX, plus a live tile editor. On cold boot the Ghost Playtester walks into the Room 1 trap with no clicks.
 - Translates a 2D dungeon tilemap into a quotient-zone state machine (`StateWorkflowIR` in `bmc` mode), detects reachable soft-locks, animates Z3's concrete trap trace (the Ghost Playtester, 9 grid moves on Room 1), and highlights the deletion-minimal 3-rune contradiction causing the trap.
 - **3-Check Anti-Cheat Repair Gate:** Tests an adversarial control fixture (`room1-naive-cheat.json`, which deletes the locked Exit Gate to remove the soft-lock) alongside Kiro's surgical repair (`room1-kiro-repaired.json`). The control fixture passes Check 1 (zero soft-locks) and Check 2 (Exit reachable), then fails Check 3 (`CONFIRMED_SPEC_VIOLATION`) with a concrete counterexample reaching Exit without collecting the mandatory Altar Relic — while Kiro's repair passes all three checks (`UNSAT` / `SAT` / `UNSAT`).
+- **Live repair synthesis on any room:** Presets, shared `#room=` links, and rooms drawn in the editor all work. Room 1: 4 certified repairs, and deleting the Exit Gate is rejected on Check 3. Room 4 (crumbling bridge): the certified best repair reinforces the bridge, the same one-tile edit as the hand-written `room2-bridge-repaired.json`. The concrete CryptEngine replay is part of certification. In one recorded run, it refused to certify a "move the lever" candidate whose Z3 witness walked back onto the lever tile; the real engine toggles the lever off when you do that.
+- **Share Room URL**, **Cyanotype Night** blueprint mode, and the **3-Domain Skeleton Explorer** (escrow v1/v2 live on the same core).
 
 ### 3. BranchWitness Watch (`vkk28/branchwitness-watch`) — Companion Kiro Crew App
 - Resident Kiro Crew app (`app.json` + MIT `LICENSE` at root) tracking `SwissTPH/WHO-VA` and `vkk28/Branch-Witness`.
 - On upstream changes in `SwissTPH/WHO-VA`, downloads the actual workbook at the new commit and previous verified commit, runs Z3 `diff` and `scan`, clears resolved alerts (marking `Id10304_a` as fixed upstream at `3eb71a0`), and surfaces active findings and repair-gate status in its embedded Kiro Crew dashboard card.
 
+### 4. One Skeleton, Shared Adapters, Three Surfaces
+
+- `@branchwitness/core` stays at 0 domain imports (13 files, 37 imports inspected by the AST boundary check). It now includes the domain-agnostic repair-synthesis orchestrator and a solver-independent IR interpreter.
+- The grid-room and XForm/flowchart compilers each exist exactly once, in `@branchwitness/adapter-cryptlock` and `@branchwitness/adapter-xform`. Both web apps, the CLI, and the MCP server import them, so the four surfaces cannot drift apart.
+- **CLI:** `branchwitness diff | scan | check | gate | repair | compile-spec`. It loads XForms, room JSON, triage flowcharts, escrow workflows and raw IR. `repair --write` saves the best certified repair, and that file passes `gate` independently.
+- **6-tool MCP server** (`@branchwitness/mcp`), all auto-approved in `.kiro/settings/mcp.json` and `power/mcp.json`: `compile_ears_or_bugfix_spec`, `discover_divergences`, `check_deadlocks_and_mus`, `replay_witness` (which now also replays room witnesses tile by tile in the real CryptEngine), `verify_repair_gate`, and the new `synthesize_verified_repairs`.
+- **Faster first paint:** `@getodk/xforms-engine` is lazy-loaded. TriageWitness's entry script dropped from 1,251 kB to about 336 kB, and the build fails if an entry chunk passes 500 kB.
+
 ## How We Built It (and How We Used Kiro)
 
 BranchWitness is built around three non-overlapping Kiro surfaces:
 
-- **Kiro CLI V3 (`kiro-cli`):** Generated the core specs under `.kiro/specs/`, authored the 310-run `fast-check` oracle suite (`packages/branchwitness-core/tests/oracle.pbt.test.ts`), and enforces `PreToolUse` (`exit 2` blocking unauthorized edits to specs, hooks, and baseline fixtures) and `Stop` hooks wired to `branchwitness gate` so repairs that fail Check 3 cannot complete. Connects to our 5-tool `@branchwitness/mcp` server and `power/plugin.json` Kiro Power.
+- **Kiro CLI V3 (`kiro-cli`):** Generated the core specs under `.kiro/specs/`, authored the 310-run `fast-check` oracle suite (`packages/branchwitness-core/tests/oracle.pbt.test.ts`), and enforces `PreToolUse` (`exit 2` blocking unauthorized edits to specs, hooks, and baseline fixtures) and `Stop` hooks wired to `branchwitness gate` so repairs that fail Check 3 cannot complete. Connects to our 6-tool `@branchwitness/mcp` server and `power/plugin.json` Kiro Power. For this release, a `kiro-cli chat` session trusted only the read-only `@branchwitness` tools. It called `synthesize_verified_repairs` on Room 1, Room 4, WHO v2.0 `Id10304_a` and escrow v2, and reported the certified and rejected candidates ([`benchmarks/kiro-transcripts/06-mus-repair-synthesis.log`](https://github.com/vkk28/Branch-Witness/blob/main/benchmarks/kiro-transcripts/06-mus-repair-synthesis.log), receipt [`benchmarks/gate-receipts/mus-repair-synthesis-receipt.json`](https://github.com/vkk28/Branch-Witness/blob/main/benchmarks/gate-receipts/mus-repair-synthesis-receipt.json)).
+- **Kiro specs for this release:** [`.kiro/specs/mus-guided-repair-synthesis/`](https://github.com/vkk28/Branch-Witness/tree/main/.kiro/specs/mus-guided-repair-synthesis) covers MUS-guided repair synthesis, the shared adapter packages, the CLI and MCP surfaces, and the Skeleton Explorer. It has EARS requirements, 8 correctness properties mapped to the test files that check them, and the completed task list.
 - **Kiro IDE:** Authored the `custom-adapter-reference` (58-line escrow adapter + 200-run BFS oracle suite) and `room2-bridge-lever-softlock-fix` specs, ran the pre-release audit (`benchmarks/KIRO_IDE_REVIEW.md`), and led the light-theme UI/UX redesign.
 - **Kiro Crew (`kirocrew`):** Runs `branchwitness-watch` on a schedule with stateful SHA watermarks, real upstream workbook diffing, Memory lessons, and a Conductor Mode audit (`benchmarks/KIROCREW_CONDUCTOR_AUDIT.md`).
 
@@ -54,6 +87,9 @@ BranchWitness is built around three non-overlapping Kiro surfaces:
 2. **470/470 XLSForm parity in Rust/WASM:** Upstream `milkway/rxform 0.1.5` dropped `required` attributes on `begin_group` sections. Patching `Section.required` across `model.rs`, `parser.rs`, `validate.rs`, and `xform.rs` achieved 470/470 exact bind parity against `pyxform 4.5.0` in a 438 KB gzipped WASM binary.
 3. **Cloudflare Pages 25 MiB cap and browser worker threads:** Raw `z3-built.wasm` is 37.39 MB. Pre-compressing to `z3-built.wasm.gz` (8.53 MiB / 8.94 MB), streaming via `DecompressionStream('gzip')` in a Web Worker under COOP/COEP `_headers` (`crossOriginIsolated === true`), and calling `killThreads(api.em)` in Node CLI solved both hosting limits and CLI hang issues.
 4. **Why Z3 over brute-force search:** Exhaustive BFS and truth-table search work great as our test oracle on small random workflows (510 `fast-check` runs, 0 disagreements), but fail exponentially on 470-rule clinical forms. Z3 slices each outcome's dependency cone, solves in milliseconds, and returns deletion-minimal conflict explanations.
+
+5. **Zero-click boot exposed a real concurrency bug in our core.** Starting the blind diff automatically while a user clicked a second action sent two requests to the Z3 Web Worker at once. Both interleaved on the shared Z3 context and failed with "Sort mismatch". The worker now processes requests strictly in order.
+6. **Concrete replay keeps the synthesizer honest.** The room model treats a lever as a flag you set once, but in the real game every step onto the lever tile toggles it. When Z3 picked a witness that walked back onto a relocated lever, the replay showed the Exit Gate still locked and the candidate was not certified. Without the replay requirement, that repair would have been reported as verified.
 
 ## What's Next
 

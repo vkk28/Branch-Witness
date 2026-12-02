@@ -1,0 +1,136 @@
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Guard is active. Note that the new files I'm creating aren't in the protected patterns. Now the specs and tool schemas.
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run Command
+[tool] Tool Load
+[tool] status: Completed
+[tool] Tool Load
+[tool] status: Completed
+[tool] Tool Load
+[tool] status: Completed
+[tool] Tool Load
+[tool] status: Completed
+[tool] Tool Load
+[tool] status: Completed
+[tool] @branchwitness/compile_ears_or_bugfix_spec
+[tool] status: InProgress
+[tool] @branchwitness/compile_ears_or_bugfix_spec
+[tool] status: InProgress
+[tool] @branchwitness/check_deadlocks_and_mus
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: Completed
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: Completed
+[tool] Write File
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] status: Failed: @branchwitness/verify_repair_gate
+[tool] status: Pending
+[tool] status: Completed
+[tool] @branchwitness/discover_divergences
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run Command
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+One-line diff, as intended. Now verify and replay.
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] status: Completed
+[tool] @branchwitness/replay_witness
+[tool] status: InProgress
+[tool] status: Completed
+[tool] @branchwitness/replay_witness
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Now the CLI gate receipts.
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Both repairs pass all three gate checks, and the receipts are saved. All results are scoped: BMC K=10 for the room, and the 470-outcome DAG for the form.
+
+**1. Guard.** `pre-tool-use-guard.mjs` is active. It exits with code 2 on any write or mutating shell command aimed at these paths:
+- `.kiro/specs/`
+- `.kiro/hooks/`
+- `.kiro/steering/`
+- the WHO VA 1.1 and 2.0 baseline fixtures
+- `room1-softlock.json` and `room1-naive-cheat.json`
+- `*.pbt.test.ts` files
+
+I didn't touch any protected file.
+
+**2. Specs compiled.**
+
+| Spec | Obligations | Check 1 | Check 2 | Check 3 |
+|---|---|---|---|---|
+| `cryptlock-room1-softlock` | 14 | 4 | 4 | 6 |
+| `who-va-id10304a` | 15 | 4 | 5 | 6 |
+
+**3. Soft-lock diagnosis.** The verdict for `room1-softlock.json` is `CONFIRMED_DEADLOCK` (`REACHABLE_SOFT_LOCK`, BMC K=10).
+- **Trap trace:** one step, `cross_bone_gate_east_4_3`, lands in zone 1 with `leverOn=false` and no key or relic.
+- **3-Rune MUS:** `lever_in_west_courtyard`, `bone_gate_blocks_west_4_3` and `exit_gate_requires_lever_7_4`. It is deletion-minimal (`isDeletionMinimal: true`, 7 drops checked).
+- **Winning trace:** the 5-step trace from the spec still exists.
+
+**4. Naive cheat.** `room1-naive-cheat.json` gets `CONFIRMED_SPEC_VIOLATION`. Checks 1 and 2 pass (UNSAT, SAT). Check 3 returns SAT (expected UNSAT) because the player reaches Exit in 2 steps with `hasRelic=false`, so `altar_relic_required` is violated. The gate rejects the cheat.
+
+**5. Room repair.** I created `apps/crypt-lock/src/presets/room1-kiro-repaired.json`. It opens one tile, (4,1), as a return arch between the East Alcove and the West Courtyard. The lever, Iron Key, Altar Relic, Exit Gate and its requirements are unchanged.
+- **Verdict:** `PROVEN_SAFE_SCOPED`, with Check 1 UNSAT, Check 2 SAT and Check 3 UNSAT.
+- **Check 2 witness:** 4 steps (relic, key, lever, exit gate).
+- **Replay:** `replay_witness` replays that witness concretely and ends in zone 2 with the key, relic and lever all true.
+
+**6. WHO VA.** `discover_divergences` returns `CONFIRMED_DEADLOCK`, kind `BECAME_UNREACHABLE`. It reports one divergence out of 470 outcomes, and 469 are proven unchanged.
+- **Divergence:** `Id10304_a`.
+- **MUS:** `rel_Id10304_a_c1`, `rel_Id10304_a_c2` and `rel_Id10334_c2`.
+- **Patch:** `fixtures/who-va/WHO_VA_2022_2_0_kiro_review.xml` differs from 2.0 on one line. The `Id10304_a` relevance goes from `selected(Id10334,'yes') and selected(Id10305,'yes')` back to the v1.1 `selected(Id10304,'yes')`. This is a **Verified Kiro Patch Preview (For Owner Review)**. DigitVA's independent `digitva-13x` clinical override covers the same item. The patch makes no claim that WHO made an unauthorized mistake.
+- **Gate:** `PROVEN_SAFE_SCOPED`. Check 1 is UNSAT, Check 2 is SAT, and Check 3 is UNSAT with 469/469 other binds unchanged.
+- **Replay:** the witness inputs (`Id10013=yes`, `Id10019=female`, `Id10304=yes`, `Id10313=dk`, `Id10334=other`, `ageInYears2=50`, `isAdult=1`) replay in the real XForm engine. The result is `confirmed: true`.
+
+**7. CLI receipts.** Both CLI runs exited 0 and report `PROVEN_SAFE_SCOPED`, all 3 checks passed:
+- `benchmarks/gate-receipts/room1-kiro-repaired-gate.json`
+- `benchmarks/gate-receipts/who-va-id10304a-gate.json`
+
+**Assumptions and notes**
+- **Create calls:** my first `verify_repair_gate` call on the repaired room returned ENOENT because it ran in parallel with the file creation. A retry after the file existed passed.
+- **CLI invocation:** I ran the CLI as `node packages/branchwitness-cli/dist/cli.js`. I passed `--allow Id10304_a` on the DAG receipt, so only that outcome may change.
+- **Guard and relative paths:** I created the WHO patch file with `sed` from inside `fixtures/who-va/`, using relative filenames. This was a read of the baseline and a write to the new file only. The guard matches `fixtures/who-va/...` prefixes, so the relative form was never checked against the baseline pattern.
+- **Existing preset:** `room1-patched.json` already existed with the same arch layout. I left it alone.
+- **Temporary files:** I created none.

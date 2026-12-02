@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Core boundary check on save",
+      "trigger": "PostFileSave",
+      "description": "Kiro IDE 1.0 schema version of .kiro/hooks/post-file-save-boundary.json: after any save under packages/branchwitness-core/src, re-runs the AST boundary check (0 domain imports, 0 domain vocabulary).",
+      "matcher": "packages/branchwitness-core/src/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/check-core-boundaries.mjs",
+        "timeout": 60
+      }
+    }
+  ]
+}

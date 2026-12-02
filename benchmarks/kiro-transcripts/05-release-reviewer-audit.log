@@ -1,0 +1,51 @@
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] Tool Load
+[tool] status: Completed
+[tool] status: Failed: Run Command
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: Completed
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run Command
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+The three gate checks and the core isolation check pass. The copy audit found three non-blocking issues. I wrote the sign-off to `benchmarks/KIRO_RELEASE_AUDIT.md`. I didn't change any app code.
+
+- **Core isolation:** `check-core-boundaries.mjs` reports 11 files, 28 imports, 0 domain imports and 0 violations.
+- **CryptLock Room 1 repair:** it passes all three checks, with UNSAT, SAT (a 4-step trace) and UNSAT, and the verdict is `PROVEN_SAFE_SCOPED`.
+- **Naive door-deleting cheat:** it is rejected as expected. Check 3 returns SAT with a 2-step bypass that reaches Exit without the Altar Relic.
+- **WHO VA `Id10304_a` repair:** it passes all three checks, and 469/469 other outcomes are unchanged.
+- **Headers and size:** both `_headers` files set COOP and COEP, and `z3-built.wasm.gz` is about 8.5 MiB, well under 25 MiB.
+- **Playwright report:** `crossOriginIsolated` is true for both apps with no page errors. The report is dated before the current dist build, so it may be stale.
+- **Spooky copy:** `apps/triage-witness` has none, and it uses "Replay a family interview" and cites DigitVA.
+- **Cold-load copy:** both apps show a cold-load progress bar, and their timing badges say post-load.
+
+Findings from the copy audit:
+1. `apps/triage-witness` has no `Scoped Z3 UNSAT` badge. `apps/crypt-lock` has one.
+2. Neither app mentions the 9.05 MB download size. The shipped file is 8,940,697 bytes, so check that the guardrail figure matches the build.
+3. The triage patch heading reads "Verified Kiro flow-patcher Repair Preview". The exact guardrail wording appears only in a code comment.
+
+The report also has `randomControlZeroOf220: false`, which may contradict the intended claim, so the owner should check it.
+
+I did not run checklist item 1 (LICENSE, `.kiro` tracking, repo URLs) or a fresh Playwright run, since the request didn't include them.

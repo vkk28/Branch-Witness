@@ -1,0 +1,120 @@
+# BranchWitness: MUS-guided repair synthesis, recorded stdio MCP session
+# Recorded 2026-12-02T22:11:16.981Z at commit a385403 by packages/branchwitness-mcp/scripts/record-repair-session.mjs
+# Server command (from .kiro/settings/mcp.json): node packages/branchwitness-mcp/dist/server.js
+# Timings are local Z3 solve time in Node after the one-time WASM load.
+
+[mcp] tools/list -> 6 tools: compile_ears_or_bugfix_spec, discover_divergences, check_deadlocks_and_mus, replay_witness, verify_repair_gate, synthesize_verified_repairs
+[mcp] all tools present in .kiro/settings/mcp.json autoApprove: true
+
+[tool] synthesize_verified_repairs {"artifactPath":"apps/crypt-lock/src/presets/room1-softlock.json"}
+[tool] status: Completed (1720 ms wall) · kind=dungeon · mode=bmc
+  2D grid game level (BMC)
+  defect: CONFIRMED_DEADLOCK (REACHABLE_SOFT_LOCK) -> PROVEN_SAFE_SCOPED
+  MUS (3): Courtyard Lever is only reachable in Zone 0 (1,1) ; One-Way Bone Gate at (4,3) blocks West return (Zone 1 -> Zone 0) ; Exit Gate at (7,4) requires Courtyard Lever active
+  MUS-guided repair synthesis (BMC K=10): 5 candidate(s) gate-checked, 4 certified, 1 rejected on Check 3 · 1714.14 ms
+   - [CERTIFIED] Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate) · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: claim_altar_relic -> pickup_iron_key -> activate_courtyard_lever -> unlock_exit_gate_7_4_Z0_to_Z2
+   - [CERTIFIED] Replace the One-Way Bone Gate at (4,3) with open floor · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: activate_courtyard_lever -> pickup_iron_key -> claim_altar_relic -> unlock_exit_gate_7_4_Z0_to_Z2
+   - [CERTIFIED] Move the Courtyard Lever from (1,1) to (6,1) in Zone 1 · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bone_gate_east_4_3 -> pickup_iron_key -> activate_courtyard_lever -> claim_altar_relic -> unlock_exit_gate_7_4_Z1_to_Z3
+   - [CERTIFIED] Drop the Exit Gate's Courtyard Lever requirement · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bone_gate_east_4_3 -> pickup_iron_key -> claim_altar_relic -> unlock_exit_gate_7_4_Z1_to_Z3
+   - [REJECTED_CHECK3] Delete the Exit Gate at (7,4) (naive door-deleting edit) · checks UNSAT / SAT / SAT
+       Check 3 bypass: milestone "altar_relic_required" skipped in 2 steps
+  best certified repair: Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)
+
+[tool] synthesize_verified_repairs {"artifactPath":"apps/crypt-lock/src/presets/room2-bridge-trap.json"}
+[tool] status: Completed (951 ms wall) · kind=dungeon · mode=bmc
+  2D grid game level (BMC)
+  defect: CONFIRMED_DEADLOCK (REACHABLE_SOFT_LOCK) -> PROVEN_SAFE_SCOPED
+  MUS (3): Crumbling Bridge at (5,1) collapsed into chasm after crossing ; Exit Gate at (9,1) requires Courtyard Lever active ; Courtyard Lever is only reachable in Zone 0 (1,1)
+  MUS-guided repair synthesis (BMC K=10): 4 candidate(s) gate-checked, 3 certified, 1 rejected on Check 3 · 948.91 ms
+   - [CERTIFIED] Reinforce the Crumbling Bridge at (5,1) into solid stone floor · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: activate_courtyard_lever -> claim_altar_relic -> unlock_exit_gate_9_1_Z0_to_Z1
+   - [CERTIFIED] Drop the Exit Gate's Courtyard Lever requirement · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bridge_0_Z0_to_Z1 -> claim_altar_relic -> unlock_exit_gate_9_1_Z1_to_Z2
+   - [CERTIFIED] Move the Courtyard Lever from (1,1) to (6,1) in Zone 1 · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bridge_0_Z0_to_Z1 -> activate_courtyard_lever -> claim_altar_relic -> unlock_exit_gate_9_1_Z1_to_Z2
+   - [REJECTED_CHECK3] Delete the Exit Gate at (9,1) (naive door-deleting edit) · checks UNSAT / SAT / SAT
+       Check 3 bypass: milestone "altar_relic_required" skipped in 2 steps
+  best certified repair: Reinforce the Crumbling Bridge at (5,1) into solid stone floor
+
+[tool] synthesize_verified_repairs {"artifactPath":"fixtures/who-va/WHO_VA_2022_2_0.xml","targetOutcomeId":"Id10304_a"}
+[tool] status: Completed (6159 ms wall) · kind=xform · mode=dag
+  Clinical XLSForm (DAG) · target Id10304_a
+  defect: CONFIRMED_DEADLOCK -> PROVEN_SAFE_SCOPED
+  MUS (3): Id10334 requires Id10305 != 'yes' ; Id10304_a requires Id10334 = 'yes' ; Id10304_a requires Id10305 = 'yes'
+  MUS-guided repair synthesis (DAG 470 outcomes): 3 candidate(s) gate-checked, 2 certified, 1 rejected on Check 3; allowed to change: Id10304_a · 6133.75 ms
+   - [CERTIFIED] Id10304_a: remove "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')" from its relevance · checks UNSAT / SAT / UNSAT · replay qualifies in milkway/rxeval 0.1.2 WASM
+       relevant: "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
+              -> "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
+       qualifying interview: {"Id10013":"yes","Id10019":"undetermined","Id10296":"no","Id10305":"yes","age_group":"adult"}
+   - [CERTIFIED] Id10304_a: remove "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')" from its relevance · checks UNSAT / SAT / UNSAT · replay qualifies in milkway/rxeval 0.1.2 WASM
+       relevant: "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
+              -> "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')"
+       qualifying interview: {"Id10013":"yes","Id10019":"undetermined","Id10334":"yes","age_group":"adult"}
+   - [REJECTED_CHECK3] Id10334: remove "not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes'))" from its relevance · checks UNSAT / SAT / SAT
+       relevant: "not(selected( /data/consented/illhistory/pregnancy_women/Id10312 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10299 , 'yes') and  /data/consented/deceased_CRVS/info_on_deceased/ageInYears2 >49) and not(selected( /data/consented/illhistory/pregnancy_women/Id10306 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10313 , 'yes'))"
+              -> "not(selected( /data/consented/illhistory/pregnancy_women/Id10312 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10299 , 'yes') and  /data/consented/deceased_CRVS/info_on_deceased/ageInYears2 >49) and not(selected( /data/consented/illhistory/pregnancy_women/Id10306 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10313 , 'yes'))"
+       Check 3 regression: 18 other outcome(s) changed: Id10334, Id10308, Id10310, group_maternal, Id10309, Id10317, Id10321, Id10322_a, Id10325, Id10328, Id10329_a, Id10331, Id10332, deliverytype, Id10342, Id10330, Id10337, Id10319
+  best certified repair: Id10304_a: remove "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')" from its relevance
+
+[tool] synthesize_verified_repairs {"artifactPath":"fixtures/escrow/escrow-v2-arbitration-deadlock.json"}
+[tool] status: Completed (2739 ms wall) · kind=escrow · mode=bmc
+  Finance escrow workflow (BMC)
+  defect: CONFIRMED_DEADLOCK (REACHABLE_SOFT_LOCK) -> PROVEN_SAFE_SCOPED
+  MUS (3): settle ; close ; fund
+  MUS-guided repair synthesis (BMC K=6): 15 candidate(s) gate-checked, 6 certified, 3 rejected on Check 3 · 2736.03 ms
+   - [REJECTED_CHECK1] Also allow "settle" from the trapped state (state=2) · checks SAT / SAT / UNSAT
+   - [REJECTED_CHECK3] Also allow "close" from the trapped state (hasReceipt=false, state=2) · checks SAT / SAT / SAT
+       Check 3 bypass: milestone "receipt_mandatory" skipped in 3 steps
+   - [REJECTED_CHECK1] Also allow "fund" from the trapped state (state=2) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "settle" from the trapped state (state=2) + Also allow "settle" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> dispute -> settle
+   - [REJECTED_CHECK1] Also allow "settle" from the trapped state (state=2) + Also allow "refund" from the trapped state (state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "settle" from the trapped state (state=2) + Also allow "dispute" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> dispute -> settle
+   - [REJECTED_CHECK3] Also allow "settle" from the trapped state (state=2) + Also allow "close" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / SAT
+       Check 3 bypass: milestone "receipt_mandatory" skipped in 4 steps
+   - [REJECTED_CHECK1] Also allow "settle" from the trapped state (state=2) + Also allow "issue_receipt" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "settle" from the trapped state (state=2) + Also allow "fund" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> dispute -> settle
+   - [CERTIFIED] Also allow "fund" from the trapped state (state=2) + Also allow "settle" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> issue_receipt -> close
+   - [REJECTED_CHECK1] Also allow "fund" from the trapped state (state=2) + Also allow "refund" from the trapped state (state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "fund" from the trapped state (state=2) + Also allow "dispute" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> issue_receipt -> close
+   - [REJECTED_CHECK3] Also allow "fund" from the trapped state (state=2) + Also allow "close" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / SAT
+       Check 3 bypass: milestone "receipt_mandatory" skipped in 4 steps
+   - [REJECTED_CHECK1] Also allow "fund" from the trapped state (state=2) + Also allow "issue_receipt" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "fund" from the trapped state (state=2) + Also allow "fund" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> issue_receipt -> close
+  best certified repair: Also allow "settle" from the trapped state (state=2) + Also allow "settle" from the trapped state (state=5)
+
+# Summary (from the responses above)
+{
+  "allDefectsCertified": true,
+  "room1": {
+    "certified": 4,
+    "rejectedCheck3": 1,
+    "best": "Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)"
+  },
+  "room4": {
+    "certified": 3,
+    "rejectedCheck3": 1,
+    "best": "Reinforce the Crumbling Bridge at (5,1) into solid stone floor"
+  },
+  "whoId10304a": {
+    "certified": 2,
+    "rejectedCheck3": 1,
+    "id10334RelaxationStatus": "REJECTED_CHECK3",
+    "id10334RelaxationChangedOutcomes": 18,
+    "replayEngine": "milkway/rxeval 0.1.2 WASM"
+  },
+  "escrowV2": {
+    "certified": 6,
+    "rejectedCheck3": 3,
+    "best": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)"
+  }
+}

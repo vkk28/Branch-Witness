@@ -32,7 +32,8 @@
     "verify:parity": "node scripts/verify-rxform-parity.mjs",
     "verify:e2e": "node scripts/run-playwright-e2e.mjs",
     "audit:zero-dq": "node scripts/zero-dq-audit.mjs",
-    "test:cli-smoke": "node scripts/ci-cli-smoke.mjs"
+    "test:cli-smoke": "node scripts/ci-cli-smoke.mjs",
+    "record:repair-session": "node packages/branchwitness-mcp/scripts/record-repair-session.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

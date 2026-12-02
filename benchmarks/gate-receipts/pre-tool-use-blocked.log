@@ -1,0 +1,2 @@
+[PreToolUse Guard BLOCKED (exit 2)] Unauthorized write attempt to protected path ".kiro/specs/cryptlock-room1-softlock/bugfix.md" via tool "fs_write". Edit only the target repair file, never specs/hooks/fixtures.
+PreToolUse Guard Exit Code: 2

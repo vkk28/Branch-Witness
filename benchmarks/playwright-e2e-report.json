@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-02T21:32:10.229Z",
+  "verifiedAt": "2026-12-02T22:24:26.786Z",
   "cryptLock": {
     "crossOriginIsolated": true,
     "room1DetectedDeadlock": true,
@@ -7,11 +7,11 @@
     "cheatRejectedOnCheck3": true,
     "cheatGhostTiles": 8,
     "kiroPatchPassedAll3": true,
-    "patchGhostTiles": 20,
+    "patchGhostTiles": 24,
     "patchGhostAnimated": true,
     "room4BridgeVerified": true,
     "hasSisterLink": true,
-    "solveBadge": "282.0 ms local solve (post-load)",
+    "solveBadge": "280.2 ms local solve (post-load)",
     "pageErrors": []
   },
   "triageWitness": {
@@ -28,7 +28,7 @@
     "whoUpstreamFixVerified": true,
     "singleFormScanVerified": true,
     "flowchartLiveRuleToggleVerified": true,
-    "solveBadge": "MUS 23.81 ms · Diff 433.6 ms (post-load)",
+    "solveBadge": "MUS 20.56 ms · Diff 432.91 ms (post-load)",
     "pageErrors": []
   },
   "passed": true,

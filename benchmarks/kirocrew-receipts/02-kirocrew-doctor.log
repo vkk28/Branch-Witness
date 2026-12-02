@@ -1,0 +1,303 @@
+Kiro Crew Doctor 👻
+
+Platform
+  edition:     ✅ standalone
+  jail:        ⏭  no jail provider (public edition)
+Dependencies
+  kiro-cli:    ✅ /Users/varunkashyap/.local/bin/kiro-cli
+  claude-acp:  ⏭  claude-agent-acp, claude not found (optional agent backend)
+               npm i -g @agentclientprotocol/claude-agent-acp
+  codex-acp:   ⏭  codex-acp not found (optional agent backend)
+               npm i -g @agentclientprotocol/codex-acp
+  kiro auth:   ✅ kiro-cli's own sign-in
+  antigravity auth:➖ the harness's own credential file (not checked here)
+               Google Antigravity ACP signs in on its own. In a terminal on the gateway host,
+               set auth.type to oauth-personal in $GEMINI_HOME/antigravity-acp/settings.json
+               and start a new chat; the runtime opens Google sign-in in the browser. After
+               setup, the gateway owner can open such a terminal from the dashboard's Terminal
+               panel, where that panel is on. Kiro Crew verifies Google Antigravity ACP 1.4.4
+               only and refuses other versions.
+  claude auth: ➖ the harness's own credential file (not checked here)
+               Claude Code is a separate app you sign into yourself — run claude in a terminal
+               on the gateway host and complete its sign-in. After setup, the gateway owner can
+               open such a terminal from the dashboard's Terminal panel, where that panel is
+               on. It is not checked here.
+  codex auth:  ➖ the harness's own credential file (not checked here)
+               Codex is a separate tool that signs in on its own — complete its sign-in, or
+               name a model provider in ~/.codex/config.toml (CODEX_HOME moves that folder), in
+               a terminal on the gateway host. After setup, the gateway owner can open such a
+               terminal from the dashboard's Terminal panel, where that panel is on. Neither is
+               checked here: the adapter reads them.
+  copilot auth:➖ the harness's own credential file (not checked here)
+               GitHub Copilot CLI signs in on its own — run copilot login in a terminal on the
+               gateway host, or sign the GitHub CLI in there with gh auth login, which Copilot
+               CLI falls back to. After setup, the gateway owner can open such a terminal from
+               the dashboard's Terminal panel, where that panel is on. A model provider of your
+               own (COPILOT_PROVIDER_BASE_URL) needs no GitHub sign-in.
+  deepseek auth:➖ a key in Kiro Crew's secret vault (not checked here)
+               DeepSeek Harness reaches a hosted model with a provider key Kiro Crew holds for
+               it. Save the key under Settings → Agent Harness → DeepSeek Harness → Provider
+               key, which keeps it in Settings → Secrets. A model served locally on this
+               machine needs no key: point a provider route at it instead. Another provider
+               route's key is mapped in agent.deepseek_env under the name that route reads.
+  goose auth:  ➖ the harness's own credential file (not checked here)
+               goose signs in on its own — run goose configure in a terminal on the gateway
+               host to name a provider and store its key. After setup, the gateway owner can
+               open such a terminal from the dashboard's Terminal panel, where that panel is
+               on. A model served locally on this machine needs no key: name it as the provider
+               instead. Neither is checked here: the harness reads them.
+  kas auth:    ✅ Kiro Crew vault (signed in through Kiro Crew)
+               crew vault: social/Google, expires in 57m, refresh token present -> usable
+  mimocode auth:➖ the harness's own credential file (not checked here)
+               MiMo Code signs in on its own — run mimo providers login in a terminal on the
+               gateway host to reach a hosted model, or name a provider in the project's
+               mimocode.json. After setup, the gateway owner can open such a terminal from the
+               dashboard's Terminal panel, where that panel is on. Neither is checked here: the
+               harness reads them.
+  opencode auth:➖ the harness's own credential file (not checked here)
+               OpenCode signs in on its own — run opencode auth login in a terminal on the
+               gateway host to reach a hosted model. After setup, the gateway owner can open
+               such a terminal from the dashboard's Terminal panel, where that panel is on. A
+               model served locally on this machine needs no sign-in: name it in the project's
+               opencode.json instead. Neither is checked here: the harness reads them.
+  pi auth:     ➖ the harness's own credential file (not checked here)
+               Pi signs in on its own — run pi in a terminal on the gateway host and use its
+               /login command to reach a hosted model. After setup, the gateway owner can open
+               such a terminal from the dashboard's Terminal panel, where that panel is on. A
+               model served locally on this machine needs no sign-in: name it in pi's
+               models.json instead. Neither is checked here: the harness reads them.
+  strands auth:➖ a key in Kiro Crew's secret vault (not checked here)
+               The Strands harness reaches its model with the provider settings Kiro Crew holds
+               for it. Pick a provider and save what it needs under Settings → Agent Harness →
+               Strands → Model provider, which keeps each key in Settings → Secrets. For
+               Bedrock, that is AWS_BEARER_TOKEN_BEDROCK and AWS_REGION: the harness runs
+               sandboxed without ~/.aws or the host's AWS environment.
+  git:         ✅ /opt/homebrew/bin/git
+  node:        ✅ /opt/homebrew/bin/node (v26.14.0)
+
+Project
+  source dir:  ⚠️  not set (set from a Kiro Crew checkout by kirocrew setup; not needed for wheel installs)
+
+Agent
+  config:      ✅ /Users/varunkashyap/.kiro/agents/kirocrew.json
+  model pins:  ✅ no unusable spellings in agent specs
+
+Configuration
+  config dir:  ✅ /Users/varunkashyap/.kiro/crew
+  provider:    acp
+  model:       auto
+  approval:    auto
+  dashboard:   http://localhost:5476
+  bind:        127.0.0.1 (local-only, SSH tunnel for remote)
+  auth:        token required — loopback is not exempt (CLI/MCP use the local secret)
+
+Model
+  effective:   auto (backend picks)
+  decided by:  bundled defaults.json
+    agent override:            (defers)
+    global agent.model:        (defers)
+    default spec pin:          (defers)
+  spec file:   '/Users/varunkashyap/.kiro/agents/kirocrew.json'
+  tracking:    shipped default ('kirocrew')
+
+Member Memory Bindings
+  'default' -> 'default': valid binding
+  'mate' -> 'member-mate-051533d31fb44af6a07f93b2dd8072ec': valid binding
+
+Stored Defaults
+  drift:       ✅ no stored value holds a superseded default
+
+Data Home
+  location:    ✅ /Users/varunkashyap/.kiro/crew
+  owner:       ✅ this account owns its files
+
+Installed Skill Currency
+  38 in step with this build
+  kirocrew CLI: ✅ /Applications/KiroCrew.app/Contents/Resources/backend-dist/kirocrew-backend-arm64/bin/kirocrew
+  trust root:  ✅ /Users/varunkashyap/.kiro/crew/trust/sel_hmac.key
+  signing key: ✅ /Users/varunkashyap/.kiro/crew/token_signing.key (regular file, at least 32 bytes)
+  hook auto-approve:  ✅ name grants can be satisfied on this platform
+  strict identity: ⏹ not routed through the gateway: kirocrew-core, kirocrew-dashboard, kirocrew-work, kirocrew-crew-log, kirocrew-debug, kirocrew-panel, kirocrew-guide, kirocrew-mate
+               This is the default and needs no change. Tools that must know which session is
+               calling (monitor_start, cron_add, session_ledger_*, set_project, ask_question,
+               session control, chat_folder_*) identify it from a signed per-session token on
+               the session's MCP element, which needs no routing and no gateway. This check
+               reads config only and does not verify a live session. If one of those tools is
+               refused, its error names the identity channel that failed; route the server from
+               MCP Management (or add it to mcp_gateway.stub_servers and restart) only when
+               that error says the element carried no session token. Leaving servers unrouted
+               is a valid choice — routing starts a broker and one stub process per server.
+  mcp gateway daemon: ⏹ not running (pooling off, or no session has started one)
+  mcp servers: ✅ the latest default-agent rebuild dropped no server
+  mcp tool refs: ✅ kiro — every @server ref resolves
+  mcp tool refs: ⏹ antigravity withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+               These are Kiro Crew's own servers that act for one session. These backends
+               cannot hand them the session's identity, so their projections leave them out
+               rather than mount servers that would refuse every call; nothing needs fixing.
+  mcp tool refs: ✅ claude — every @server ref resolves
+  mcp tool refs: ⏹ codex withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+  mcp tool refs: ⏹ copilot withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+  mcp tool refs: ⏹ deepseek withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+  mcp tool refs: ⏹ goose withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+  mcp tool refs: ✅ kas — every @server ref resolves
+  mcp tool refs: ⏹ mimocode withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+  mcp tool refs: ⏹ opencode withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+  mcp tool refs: pi needs a live session to check: '@kirocrew-core', '@kirocrew-cron', '@kirocrew-guide', '@kirocrew-mate'
+               Kiro Crew mounts the agent spec's own MCP servers directly only in crewmate DMs
+               and crewmate worker sessions on Pi. Other Pi sessions get only Kiro Crew's own
+               core and cron servers from the spec, when its tools list names them or the agent
+               has no spec file Kiro Crew can use, and can receive pooled broker stubs and
+               Crew-owned Connections. A switched-off tool can withhold its entire server from
+               Crew's handoff. Pi may load the same name from its own mcp.json. This
+               default-spec check cannot tell which servers a live session received.
+  mcp tool refs: ⏹ strands withholds by design: '@kirocrew-guide', '@kirocrew-mate'
+  mcp ability:
+    kas (in use): projection: 'external'
+               On antigravity, copilot, deepseek, goose, strands, switching a single MCP tool
+               off withholds the whole server that tool belongs to rather than the tool alone
+               -- and where that server is kirocrew-core, that session cannot report back to
+               the channel it came from.
+
+Credentials
+  aws:         ⏹ no ~/.aws config
+               Once you configure one, the SDK resolves credentials itself, so the agent never
+               needs to read the files. If you use AWS, run `aws configure sso` or `aws
+               configure` in your own terminal.
+  note:        ℹ️  agents cannot READ credential files; that rule does not block AWS CLI calls
+               With nothing configured, an agent reporting no AWS access is reporting the truth
+               — configure a profile first, then re-run this check.
+
+Agents Directory
+  janitor:     ✅ no stale temp/backup files to reclaim
+  skill views: ✅ 0 kirocrew-skill-view-*.json alias(es)
+  skill-view residue: ✅ 0 ownership sidecar(s) in /Users/varunkashyap/.kiro/crew/skill-projection/metadata/ with no alias, 0 leftover alias .lock file(s), 0 alias(es) rewritten by another program
+  run dirs:    ✅ no run directories left behind that the sweep cannot reclaim
+
+KAS backend
+  route:       bundle -- KAS runs on Kiro Crew's own engine (agent.kas_bundle is on)
+  bundle:      ❌ not installed under /Users/varunkashyap/.kiro/crew/engines/kas
+               The gateway installs it when it starts. To do it now:
+               kirocrew kas install
+  auto-approve: ⚠  spec `permissions` block withheld: no engine bundle installed
+               It is written once `kirocrew kas install` lays the engine down.
+
+Pods
+  session bus: ⏹ not applicable (darwin — pods are Linux `systemd --user` only)
+
+Sandbox
+  backend:     ✅ sandbox-exec
+  ssh-agent:   ⚠️  not forwarded to antigravity, codex, copilot, deepseek, goose, mimocode, opencode, pi, strands
+               ssh-agent not forwarded to the antigravity agent: its sandbox hides ~/.ssh, so
+               SSH_AUTH_SOCK is kept there only with the ssh-agent forward consent, which is
+               not granted. git over SSH and SSH commit signing inside that session will report
+               no keys. To allow it, press Allow in Settings > Security > SSH agent, or write
+               {"enabled": true} to /Users/varunkashyap/.kiro/crew/ssh_auth_sock_consent.json
+               from a terminal outside Kiro Crew; the next antigravity agent that starts picks
+               it up. The consent applies to every agent whose sandbox hides ~/.ssh, and lets
+               the commands those agents run use the keys in your ssh-agent.
+
+Memory Pressure
+  session ceiling: ✅ 4096 MiB per session process tree (session.watchdog_rss_max_mb; idle sessions that grow past it are recycled)
+  gateway rss:     157 MiB (pid 85539)
+  freeze risk: ⏹ not applicable (darwin — the swap/OOM-killer check reads Linux procfs)
+
+ACP Runtimes
+  runtimes:    ⏹ not measured (darwin — the census reads Linux procfs)
+
+Temp directories
+  path: /var/folders/ts/9x_8lzrn7_vc0q12drhthsrm0000gn/T (resolved by this doctor run)
+  ⏹ not applicable (darwin — filesystem type, swap and tmpfiles ageing are read from Linux procfs/systemd)
+  task store: /Users/varunkashyap/.kiro/crew/tasks/tasks.db (journal_mode=wal)
+    pending=0 active=0 oldest_wait=0s
+  admission: session_start_concurrency=2 (auto: cpus=8 affinity=8 cpu.max=none available=3.6GB; clamp(min(cpus//4, GB//3), 2, 16)) [probed now; running gateway: boot log] cold_start_concurrency=4 (auto) runtime_spawn_concurrency=2 (auto) spawn_gate=4 [1..8] queue_wait=600s dispatch_window=64 (live gate counts: GET /api/sessions/health)
+  adaptive concurrency: aimd floor=1 sample=5s
+  adaptive controller (running gateway on port 5476):
+    Mode: aimd   Execution cap: 32/32   MCP spawn gate: 4/32 (active)
+    Growth toward ceiling: slow start (x2/window)
+    Last decision: hold (clear; exec cap at the ceiling); signals: none
+    Health (advisory, sample 1s old): sessions 0   cron queue 0   cpu/core 0.04   loop lag 1ms
+    Health signals: none; suspected: none
+    Decisions: decrease=0, increase=0, pause=0, probe=0, resume=0
+  recovery ladder:
+    L1_tool_call: backoff 2s→120s, 3 attempts → L2_backend
+    L2_backend: backoff 2s→120s, 2 attempts → L3_acp_runtime
+    L3_acp_runtime: backoff 2s→120s, 2 attempts → L4_gatewayd
+    L4_gatewayd: backoff 1s→60s, 2 attempts → L5_gateway
+    L5_gateway: backoff 2s→120s, 0 attempts → notify
+  dependency waits: backoff 2s→120s (the shared recovery schedule), max_attempts=20, deadline=3600s
+  interactive commands: policy=cancel
+  uncharged residency: native children (kiro-cli use_subagent / KAS subtasks) are counted on the parent session, never a budget slot, lane slot or task row (live count: GET /api/sessions/health "uncharged")
+  liveness evidence: macOS libproc — process tree and CPU-only movement; STUCK_INPUT and socket evidence absent (a live but flat shell child reads UNKNOWN platform_limited and is bounded by the no-progress budget)
+
+Ledgers
+  ledgers:     ✅ kirocrew ledger-sweep lists nothing (30-day window)
+
+Agent Spec Paths
+  paths:       ✅ all agent spec paths resolve
+
+MCP Tools
+  @kirocrew-computer: ℹ️  gated off on this host (feature disabled or no driver for this platform) — absent from mcpServers by design
+  MCP host probe — session tool loading is not verified by this check.
+17:47:34 WARNING kiro_crew.sandbox: SECURITY: cgroup v2 scope enforcement unavailable (not Linux); agent subprocess fork-bomb / memory-DoS ceilings are NOT enforced on this host. RLIMIT_NOFILE still applies. See https://github.com/kirodotdev/KiroCrew/blob/main/docs/architecture/resource-protection.md
+  @kirocrew-cron: ✅ 9 tools
+  @kirocrew-core: ✅ 87 tools
+  @kirocrew-guide: ✅ 12 tools
+  @kirocrew-mate: ✅ 15 tools
+
+Runtime
+  python:      ✅ /Applications/KiroCrew.app/Contents/Resources/backend-dist/kirocrew-backend-arm64/bin/python3.12 (3.12.16)
+  kiro_crew:   ✅ 0.14.0
+  deps:        ✅ websockets, slack_sdk, aiohttp available
+  import path: ✅ stdlib intact (launch directory kept off sys.path: -P)
+  sqlite fts5: ✅ available
+  tz data:     ✅ current (IANA tzdb 2026b or later)
+               Sample check on America/Vancouver, not your configured zone.
+  tls trust:   ✅ macOS system trust store
+
+Vector Memory (in-process embeddings)
+  runtime:     ✅ vendored llama-cpp-python importable
+  faiss:       ⏹ not installed (optional) — episodic recall uses the stdlib fallback; installing faiss-cpu accelerates it
+  model:       ✅ /Users/varunkashyap/.kiro/crew/models/qwen3-embedding-0.6b.gguf
+  embeddings:  ✅ always-on
+
+Speech-to-Text
+  provider:    ✅ local
+  engine:      ✅ local recogniser loadable (whisper.cpp, in-process)
+  model:       ⏹ base not downloaded yet (147 MB, fetched on first use)
+  ffmpeg:      ✅ available
+
+Slack Integration
+  status:      ⏭  not configured (optional)
+  setup:       run 'kirocrew setup --slack', or connect any channel
+               (Slack, Discord, Telegram, …) from the dashboard
+
+Discord Integration
+  status:      ⏭  not enabled (optional)
+  setup:       enable it in the dashboard under
+               Settings → Messaging Channels → Discord, or set
+               discord.enabled in config.json and DISCORD_BOT_TOKEN in
+               /Users/varunkashyap/.kiro/crew/.env, then `kirocrew restart`
+
+WhatsApp Integration
+  status:      ⏭  not enabled (optional)
+  setup:       run 'kirocrew setup --whatsapp', or enable it from
+               the dashboard (Settings → Messaging Channels → WhatsApp)
+
+Other Channels
+  status:      ⏭  none enabled (optional)
+  setup:       connect one from the dashboard's Settings > Messaging Channels
+
+Loop-stall Crash Dumps
+  dumps:       ✅ no crash dumps found (healthy)
+  dump dir:    /Users/varunkashyap/.kiro/crew/logs/crash-dumps
+
+Session Tree Checkpoint
+  checkpoint:  ✅ the last save landed, or none has been refused
+
+Connectivity
+  engine:      ⏭  no KAS bundle installed (see the KAS backend section)
+  kiro-cli-chat: ✅ kiro-cli 3.8.1
+  gateway:     ✅ running (token auth enabled)
+  running:     ✅ 0.14.0 (same as on disk)
+
+❌ Fix these issues: the KAS engine this release needs is not installed

@@ -1,0 +1,7 @@
+[Stop Repair Gate REJECTED (exit 2)]
+[BranchWitness 3-Check Repair Gate] REJECTED (CONFIRMED_SPEC_VIOLATION) in 312.77 ms
+  Check 1 [PASS] (UNSAT, expected UNSAT): Z3 UNSAT: zero reachable soft-lock states within horizon K=10
+  Check 2 [PASS] (SAT, expected SAT): Z3 SAT: genuine qualifying path reaches Goal in 2 macro-steps
+  Check 3 [FAIL] (SAT, expected UNSAT): ANTI-CHEAT REJECTED (Z3 SAT in 29.79 ms): Goal reached in 2 steps while bypassing "Altar Relic must be collected before reaching Exit"
+
+Stop Hook Exit Code on Door-Deleting Cheat: 2

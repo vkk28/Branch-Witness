@@ -19,6 +19,8 @@ __pycache__/
 
 # Logs & OS files
 *.log
+# Kiro transcripts and gate / Crew receipts are evidence for judges: keep them tracked.
+!benchmarks/**/*.log
 .DS_Store
 .env
 .env.local

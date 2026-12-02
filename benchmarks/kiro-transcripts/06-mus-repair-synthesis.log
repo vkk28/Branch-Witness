@@ -1,0 +1,192 @@
+# Kiro CLI session: MUS-guided repair synthesis across three domains
+# Recorded 2026-12-02T22:20:28Z with kiro-cli 3.8.1 at commit a385403 (+ uncommitted tool 6 wiring)
+# Command: kiro-cli chat --no-interactive --trust-workspace --trust-tools=@branchwitness "<prompt below>"
+# Only the read-only @branchwitness MCP tools were trusted; no file-write or shell tools.
+# Prompt: Use ONLY the branchwitness MCP tool synthesize_verified_repairs (do not edit files, do not run shell commands). Call it on Room 1, Room 2 bridge trap (Room 4 in the app), WHO_VA_2022_2_0.xml (target Id10304_a) and escrow-v2-arbitration-deadlock.json; report verdicts, CERTIFIED vs REJECTED_CHECK3 counts, best repair, and what Check 3 caught; keep claims scoped.
+#
+# Note (verified after the run by replaying both witness orders in CryptEngine): in the kiro-cli run Z3 chose the
+# witness cross_bridge -> claim_altar_relic -> activate_courtyard_lever -> unlock_exit_gate for the candidate
+# 'Move the Courtyard Lever to (6,1)'. In the real engine, crossing the bridge lands on (6,1) and already toggles the
+# lever ON; walking back onto it for 'activate_courtyard_lever' toggles it OFF, so the Exit Gate stays locked. The IR
+# models the lever as a set-once flag, so Z3 accepts that order. The concrete replay caught the mismatch and the
+# candidate was correctly NOT certified (REJECTED_REPLAY / ENGINE_SPLIT_DETECTED). In the stdio session (Part 2) Z3
+# picked activate -> claim, which replays, so the same candidate was certified. Room 4 certified counts can therefore
+# be 2 or 3 between runs; the best repair (reinforce the bridge) is the same in both.
+#
+## Part 1: kiro-cli transcript (verbatim)
+
+[tool] Running: @branchwitness/synthesize_verified_repairs
+[tool] Running: @branchwitness/synthesize_verified_repairs
+[tool] Running: @branchwitness/synthesize_verified_repairs
+[tool] Running: @branchwitness/synthesize_verified_repairs
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+All four artifacts have a confirmed defect, and each run found at least one certified repair. Every verdict below is scoped to the model checked: BMC K=10 for the dungeon rooms, K=6 for escrow, and the modeled DAG of 470 outcomes for WHO VA.
+
+| # | Artifact | Defect verdict | Certified | REJECTED_CHECK3 | Other rejections | Best certified repair |
+|---|---|---|---|---|---|---|
+| 1 | Room 1 (BMC K=10) | `CONFIRMED_DEADLOCK` | 4 | 1 | none | Carve a return arch at (4,2) from Zone 1 back to Zone 0, keeping the one-way Bone Gate (cost 1) |
+| 2 | Room 2 (BMC K=10) | `CONFIRMED_DEADLOCK` | 2 | 1 | 1 `REJECTED_REPLAY` | Reinforce the Crumbling Bridge at (5,1) into solid floor (cost 2) |
+| 3 | WHO VA 2.0, `Id10304_a` (DAG, 470 outcomes) | `CONFIRMED_DEADLOCK` | 2 | 1 | none | Remove the `Id10305='yes'` guard from `Id10304_a`'s relevance (cost 1) |
+| 4 | Escrow v2 (BMC K=6) | `CONFIRMED_DEADLOCK` | 6 | 3 | 6 `REJECTED_CHECK1` | Allow `fund` from trapped states 2 and 5 (cost 2) |
+
+**1. Room 1**
+- The deletion-minimal MUS has three clauses: `lever_in_west_courtyard`, `bone_gate_blocks_west_4_3` and `exit_gate_requires_lever_7_4`.
+- All four certified repairs replayed in the CryptLock adapter. The other three are opening the gate at (4,3), moving the lever to (6,1), and dropping the exit gate's lever requirement.
+- Check 3 caught the naive "delete Exit Gate (7,4)" edit. A 2-step trace (`cross_bone_gate_east_4_3`, then `step_exit_Z1`) reaches the goal while bypassing the `altar_relic_required` milestone.
+
+**2. Room 2**
+- The MUS has three clauses: `lever_in_west_courtyard`, `crumbling_bridge_collapsed_0` and `exit_gate_requires_lever_9_1`.
+- The tool's summary says 2 certified, 1 rejected, 4 gate calls. The two certified repairs are the bridge reinforcement and dropping the Exit Gate's lever requirement.
+- "Move lever to (6,1)" passed all three gate checks but was rejected as `REJECTED_REPLAY` (`ENGINE_SPLIT_DETECTED`). The CryptLock adapter replay did not reach Exit and ended with `reachedExit:false`. It is not certified.
+- Check 3 caught the naive "delete Exit Gate (9,1)" edit. A 2-step trace (`cross_bridge_0_Z0_to_Z1`, then `step_exit_Z1`) bypasses `altar_relic_required`.
+
+**3. WHO VA 2.0, `Id10304_a`**
+- The MUS has three clauses: `Id10304_a` requires `Id10334='yes'`, `Id10304_a` requires `Id10305='yes'`, and `Id10334` requires `Id10305 != 'yes'`. The dependency cone was 84 of 943 variables.
+- Both single-guard removals on `Id10304_a` are certified. Check 3 showed 469/469 other outcomes unchanged, and the qualifying interview replayed in `rxeval` 0.1.2 WASM. The tool reported only `rxeval` for these replays, not `@getodk/xforms-engine`.
+- Check 3 caught the upstream candidate, removing `not(selected(Id10305,'yes'))` from `Id10334`. It changed 18 other outcomes: Id10334, Id10308, Id10310, group_maternal, Id10309, Id10317, Id10321, Id10322_a, Id10325, Id10328, Id10329_a, Id10331, Id10332, deliverytype, Id10342, Id10330, Id10337 and Id10319.
+- These are candidate patches for owner review, not applied changes.
+
+**4. Escrow v2**
+- The MUS has three clauses: `fund_rule`, `close_rule` and `settle_rule`. The trap is `fund`, then `dispute`, which lands in state 2 with no receipt.
+- Fifteen candidates were gate-checked. No single-edit candidate was certified; all six certified repairs are two-edit combinations. All six replayed in the IR interpreter with the `receipt_mandatory` milestone satisfied:
+  - fund(2)+fund(5)
+  - fund(2)+dispute(5)
+  - fund(2)+settle(5)
+  - settle(2)+fund(5)
+  - settle(2)+dispute(5)
+  - settle(2)+settle(5)
+- The three `REJECTED_CHECK3` candidates were close(2) alone, fund(2)+close(5) and settle(2)+close(5). Each lets `close` fire without a receipt, and the milestone `receipt_mandatory` ("Receipt before close") was bypassed. The bypass traces were:
+  - close(2) alone: fund, dispute, close from state 2.
+  - fund(2)+close(5): fund, dispute, refund, close from state 5.
+  - settle(2)+close(5): the same trace as fund(2)+close(5).
+- Those same three candidates also failed Check 1, because a soft-lock was still reachable.
+- The other six rejections (`REJECTED_CHECK1`) left a reachable soft-lock, typically via dispute then refund into state 5.
+- The "best" repair is just the first cost-2 candidate the tool listed. All six certified repairs have the same cost, so none is more surgical than the others.
+
+I made no file edits or shell calls.
+
+## Part 2: deterministic stdio MCP recording (pnpm record:repair-session, verbatim copy of 06b-mus-repair-synthesis-stdio-mcp.log)
+
+# BranchWitness: MUS-guided repair synthesis, recorded stdio MCP session
+# Recorded 2026-12-02T22:11:16.981Z at commit a385403 by packages/branchwitness-mcp/scripts/record-repair-session.mjs
+# Server command (from .kiro/settings/mcp.json): node packages/branchwitness-mcp/dist/server.js
+# Timings are local Z3 solve time in Node after the one-time WASM load.
+
+[mcp] tools/list -> 6 tools: compile_ears_or_bugfix_spec, discover_divergences, check_deadlocks_and_mus, replay_witness, verify_repair_gate, synthesize_verified_repairs
+[mcp] all tools present in .kiro/settings/mcp.json autoApprove: true
+
+[tool] synthesize_verified_repairs {"artifactPath":"apps/crypt-lock/src/presets/room1-softlock.json"}
+[tool] status: Completed (1720 ms wall) · kind=dungeon · mode=bmc
+  2D grid game level (BMC)
+  defect: CONFIRMED_DEADLOCK (REACHABLE_SOFT_LOCK) -> PROVEN_SAFE_SCOPED
+  MUS (3): Courtyard Lever is only reachable in Zone 0 (1,1) ; One-Way Bone Gate at (4,3) blocks West return (Zone 1 -> Zone 0) ; Exit Gate at (7,4) requires Courtyard Lever active
+  MUS-guided repair synthesis (BMC K=10): 5 candidate(s) gate-checked, 4 certified, 1 rejected on Check 3 · 1714.14 ms
+   - [CERTIFIED] Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate) · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: claim_altar_relic -> pickup_iron_key -> activate_courtyard_lever -> unlock_exit_gate_7_4_Z0_to_Z2
+   - [CERTIFIED] Replace the One-Way Bone Gate at (4,3) with open floor · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: activate_courtyard_lever -> pickup_iron_key -> claim_altar_relic -> unlock_exit_gate_7_4_Z0_to_Z2
+   - [CERTIFIED] Move the Courtyard Lever from (1,1) to (6,1) in Zone 1 · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bone_gate_east_4_3 -> pickup_iron_key -> activate_courtyard_lever -> claim_altar_relic -> unlock_exit_gate_7_4_Z1_to_Z3
+   - [CERTIFIED] Drop the Exit Gate's Courtyard Lever requirement · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bone_gate_east_4_3 -> pickup_iron_key -> claim_altar_relic -> unlock_exit_gate_7_4_Z1_to_Z3
+   - [REJECTED_CHECK3] Delete the Exit Gate at (7,4) (naive door-deleting edit) · checks UNSAT / SAT / SAT
+       Check 3 bypass: milestone "altar_relic_required" skipped in 2 steps
+  best certified repair: Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)
+
+[tool] synthesize_verified_repairs {"artifactPath":"apps/crypt-lock/src/presets/room2-bridge-trap.json"}
+[tool] status: Completed (951 ms wall) · kind=dungeon · mode=bmc
+  2D grid game level (BMC)
+  defect: CONFIRMED_DEADLOCK (REACHABLE_SOFT_LOCK) -> PROVEN_SAFE_SCOPED
+  MUS (3): Crumbling Bridge at (5,1) collapsed into chasm after crossing ; Exit Gate at (9,1) requires Courtyard Lever active ; Courtyard Lever is only reachable in Zone 0 (1,1)
+  MUS-guided repair synthesis (BMC K=10): 4 candidate(s) gate-checked, 3 certified, 1 rejected on Check 3 · 948.91 ms
+   - [CERTIFIED] Reinforce the Crumbling Bridge at (5,1) into solid stone floor · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: activate_courtyard_lever -> claim_altar_relic -> unlock_exit_gate_9_1_Z0_to_Z1
+   - [CERTIFIED] Drop the Exit Gate's Courtyard Lever requirement · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bridge_0_Z0_to_Z1 -> claim_altar_relic -> unlock_exit_gate_9_1_Z1_to_Z2
+   - [CERTIFIED] Move the Courtyard Lever from (1,1) to (6,1) in Zone 1 · checks UNSAT / SAT / UNSAT · replay qualifies in CryptLock 2D Dungeon Adapter
+       winning trace: cross_bridge_0_Z0_to_Z1 -> activate_courtyard_lever -> claim_altar_relic -> unlock_exit_gate_9_1_Z1_to_Z2
+   - [REJECTED_CHECK3] Delete the Exit Gate at (9,1) (naive door-deleting edit) · checks UNSAT / SAT / SAT
+       Check 3 bypass: milestone "altar_relic_required" skipped in 2 steps
+  best certified repair: Reinforce the Crumbling Bridge at (5,1) into solid stone floor
+
+[tool] synthesize_verified_repairs {"artifactPath":"fixtures/who-va/WHO_VA_2022_2_0.xml","targetOutcomeId":"Id10304_a"}
+[tool] status: Completed (6159 ms wall) · kind=xform · mode=dag
+  Clinical XLSForm (DAG) · target Id10304_a
+  defect: CONFIRMED_DEADLOCK -> PROVEN_SAFE_SCOPED
+  MUS (3): Id10334 requires Id10305 != 'yes' ; Id10304_a requires Id10334 = 'yes' ; Id10304_a requires Id10305 = 'yes'
+  MUS-guided repair synthesis (DAG 470 outcomes): 3 candidate(s) gate-checked, 2 certified, 1 rejected on Check 3; allowed to change: Id10304_a · 6133.75 ms
+   - [CERTIFIED] Id10304_a: remove "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')" from its relevance · checks UNSAT / SAT / UNSAT · replay qualifies in milkway/rxeval 0.1.2 WASM
+       relevant: "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
+              -> "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
+       qualifying interview: {"Id10013":"yes","Id10019":"undetermined","Id10296":"no","Id10305":"yes","age_group":"adult"}
+   - [CERTIFIED] Id10304_a: remove "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')" from its relevance · checks UNSAT / SAT / UNSAT · replay qualifies in milkway/rxeval 0.1.2 WASM
+       relevant: "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
+              -> "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')"
+       qualifying interview: {"Id10013":"yes","Id10019":"undetermined","Id10334":"yes","age_group":"adult"}
+   - [REJECTED_CHECK3] Id10334: remove "not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes'))" from its relevance · checks UNSAT / SAT / SAT
+       relevant: "not(selected( /data/consented/illhistory/pregnancy_women/Id10312 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10299 , 'yes') and  /data/consented/deceased_CRVS/info_on_deceased/ageInYears2 >49) and not(selected( /data/consented/illhistory/pregnancy_women/Id10306 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10313 , 'yes'))"
+              -> "not(selected( /data/consented/illhistory/pregnancy_women/Id10312 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10299 , 'yes') and  /data/consented/deceased_CRVS/info_on_deceased/ageInYears2 >49) and not(selected( /data/consented/illhistory/pregnancy_women/Id10306 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10313 , 'yes'))"
+       Check 3 regression: 18 other outcome(s) changed: Id10334, Id10308, Id10310, group_maternal, Id10309, Id10317, Id10321, Id10322_a, Id10325, Id10328, Id10329_a, Id10331, Id10332, deliverytype, Id10342, Id10330, Id10337, Id10319
+  best certified repair: Id10304_a: remove "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')" from its relevance
+
+[tool] synthesize_verified_repairs {"artifactPath":"fixtures/escrow/escrow-v2-arbitration-deadlock.json"}
+[tool] status: Completed (2739 ms wall) · kind=escrow · mode=bmc
+  Finance escrow workflow (BMC)
+  defect: CONFIRMED_DEADLOCK (REACHABLE_SOFT_LOCK) -> PROVEN_SAFE_SCOPED
+  MUS (3): settle ; close ; fund
+  MUS-guided repair synthesis (BMC K=6): 15 candidate(s) gate-checked, 6 certified, 3 rejected on Check 3 · 2736.03 ms
+   - [REJECTED_CHECK1] Also allow "settle" from the trapped state (state=2) · checks SAT / SAT / UNSAT
+   - [REJECTED_CHECK3] Also allow "close" from the trapped state (hasReceipt=false, state=2) · checks SAT / SAT / SAT
+       Check 3 bypass: milestone "receipt_mandatory" skipped in 3 steps
+   - [REJECTED_CHECK1] Also allow "fund" from the trapped state (state=2) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "settle" from the trapped state (state=2) + Also allow "settle" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> dispute -> settle
+   - [REJECTED_CHECK1] Also allow "settle" from the trapped state (state=2) + Also allow "refund" from the trapped state (state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "settle" from the trapped state (state=2) + Also allow "dispute" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> dispute -> settle
+   - [REJECTED_CHECK3] Also allow "settle" from the trapped state (state=2) + Also allow "close" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / SAT
+       Check 3 bypass: milestone "receipt_mandatory" skipped in 4 steps
+   - [REJECTED_CHECK1] Also allow "settle" from the trapped state (state=2) + Also allow "issue_receipt" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "settle" from the trapped state (state=2) + Also allow "fund" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> dispute -> settle
+   - [CERTIFIED] Also allow "fund" from the trapped state (state=2) + Also allow "settle" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> issue_receipt -> close
+   - [REJECTED_CHECK1] Also allow "fund" from the trapped state (state=2) + Also allow "refund" from the trapped state (state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "fund" from the trapped state (state=2) + Also allow "dispute" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> issue_receipt -> close
+   - [REJECTED_CHECK3] Also allow "fund" from the trapped state (state=2) + Also allow "close" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / SAT
+       Check 3 bypass: milestone "receipt_mandatory" skipped in 4 steps
+   - [REJECTED_CHECK1] Also allow "fund" from the trapped state (state=2) + Also allow "issue_receipt" from the trapped state (hasReceipt=false, state=5) · checks SAT / SAT / UNSAT
+   - [CERTIFIED] Also allow "fund" from the trapped state (state=2) + Also allow "fund" from the trapped state (state=5) · checks UNSAT / SAT / UNSAT · replay qualifies in ir-interpreter
+       winning trace: fund -> issue_receipt -> close
+  best certified repair: Also allow "settle" from the trapped state (state=2) + Also allow "settle" from the trapped state (state=5)
+
+# Summary (from the responses above)
+{
+  "allDefectsCertified": true,
+  "room1": {
+    "certified": 4,
+    "rejectedCheck3": 1,
+    "best": "Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)"
+  },
+  "room4": {
+    "certified": 3,
+    "rejectedCheck3": 1,
+    "best": "Reinforce the Crumbling Bridge at (5,1) into solid stone floor"
+  },
+  "whoId10304a": {
+    "certified": 2,
+    "rejectedCheck3": 1,
+    "id10334RelaxationStatus": "REJECTED_CHECK3",
+    "id10334RelaxationChangedOutcomes": 18,
+    "replayEngine": "milkway/rxeval 0.1.2 WASM"
+  },
+  "escrowV2": {
+    "certified": 6,
+    "rejectedCheck3": 3,
+    "best": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)"
+  }
+}

@@ -12,7 +12,8 @@
         "discover_divergences",
         "check_deadlocks_and_mus",
         "replay_witness",
-        "verify_repair_gate"
+        "verify_repair_gate",
+        "synthesize_verified_repairs"
       ]
     }
   }

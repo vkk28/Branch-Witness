@@ -2,13 +2,14 @@
 /**
  * BranchWitness MCP Server (`@branchwitness/mcp`)
  *
- * Exposes 5 deterministic Z3 formal verification tools over stdio MCP to
+ * Exposes 6 deterministic Z3 formal verification tools over stdio MCP to
  * Kiro IDE, Kiro CLI V3, and Kiro Crew:
  *   1. compile_ears_or_bugfix_spec
  *   2. discover_divergences
  *   3. check_deadlocks_and_mus
  *   4. replay_witness
  *   5. verify_repair_gate
+ *   6. synthesize_verified_repairs
  */
 
 import fs from "node:fs";
@@ -37,6 +38,8 @@ import {
   loadArtifactToIR,
   loadRxEvalNode,
   RXEVAL_ENGINE_LABEL,
+  stripArtifacts,
+  synthesizeForArtifact,
 } from "@branchwitness/cli";
 
 const server = new McpServer({
@@ -455,6 +458,57 @@ server.tool(
     });
     return {
       content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    };
+  }
+);
+
+// Tool 6: synthesize_verified_repairs
+server.tool(
+  "synthesize_verified_repairs",
+  "MUS-guided repair synthesis: extracts the deletion-minimal MUS of a defect, turns each MUS clause into candidate edits (adapter-level for dungeon rooms, XForms, triage flowcharts and escrow workflows; IR-level relaxations for raw BMC IR), runs EVERY candidate through the 3-Check Repair Gate (UNSAT / SAT / UNSAT), and replays survivors concretely (CryptEngine tile-by-tile, milkway/rxeval 0.1.2 WASM, flowchart interpreter, or Core's IR interpreter). Only candidates passing all three checks AND the replay are CERTIFIED; candidates that bypass a protected milestone or change other outcomes are reported as REJECTED_CHECK3. Read-only: proposes patches, never writes files.",
+  {
+    artifactPath: z
+      .string()
+      .describe("Dungeon room JSON, escrow workflow JSON, triage flowchart JSON, BMC StateWorkflowIR JSON, or XForm .xml/.xlsx"),
+    targetOutcomeId: z
+      .string()
+      .optional()
+      .describe("DAG artifacts (XForm / flowchart): the unreachable outcome to revive, e.g. 'Id10304_a'. Omit to repair the first unreachable outcomes found by a scan."),
+    maxTargets: z.number().int().min(1).max(10).optional().describe("DAG without targetOutcomeId: how many unreachable outcomes to repair (default 3)"),
+    maxCandidates: z.number().int().min(1).max(16).optional().describe("Candidates gate-checked per search level (default 8)"),
+    maxDepth: z.number().int().min(1).max(3).optional().describe("Maximum chained edits per candidate (default 2)"),
+  },
+  async ({ artifactPath, targetOutcomeId, maxTargets, maxCandidates, maxDepth }) => {
+    const runs = await withZ3Lock(async () => {
+      const loaded = loadArtifactToIR(artifactPath);
+      const results = await synthesizeForArtifact(loaded, {
+        target: targetOutcomeId,
+        maxTargets: maxTargets ?? 3,
+        maxCandidates,
+        maxDepth,
+      });
+      return { loaded, results };
+    });
+    const payload = {
+      artifact: runs.loaded.path,
+      kind: runs.loaded.kind,
+      mode: runs.loaded.ir.mode,
+      runs: runs.results.map((r) => ({
+        target: r.target,
+        summary: {
+          defectFound: r.result.defectFound,
+          defectVerdict: r.result.defectVerdict,
+          verdict: r.result.verdict,
+          certified: r.result.candidates.filter((c) => c.status === "CERTIFIED").length,
+          rejectedCheck3: r.result.candidates.filter((c) => c.status === "REJECTED_CHECK3").length,
+          gateCalls: r.result.gateCalls,
+          best: r.result.certified?.label ?? null,
+        },
+        ...stripArtifacts(r.result),
+      })),
+    };
+    return {
+      content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
     };
   }
 );

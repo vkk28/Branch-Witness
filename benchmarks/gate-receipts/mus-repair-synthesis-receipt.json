@@ -1,0 +1,625 @@
+{
+  "recordedAt": "2026-12-02T22:11:16.981Z",
+  "commit": "a385403",
+  "server": "node packages/branchwitness-mcp/dist/server.js",
+  "toolCount": 6,
+  "tools": [
+    "compile_ears_or_bugfix_spec",
+    "discover_divergences",
+    "check_deadlocks_and_mus",
+    "replay_witness",
+    "verify_repair_gate",
+    "synthesize_verified_repairs"
+  ],
+  "cases": [
+    {
+      "id": "room1-softlock",
+      "domain": "2D grid game level (BMC)",
+      "args": {
+        "artifactPath": "apps/crypt-lock/src/presets/room1-softlock.json"
+      },
+      "wallMs": 1720,
+      "kind": "dungeon",
+      "mode": "bmc",
+      "runs": [
+        {
+          "target": null,
+          "defectVerdict": "CONFIRMED_DEADLOCK",
+          "verdict": "PROVEN_SAFE_SCOPED",
+          "musClauseIds": [
+            "lever_in_west_courtyard",
+            "bone_gate_blocks_west_4_3",
+            "exit_gate_requires_lever_7_4"
+          ],
+          "scopeSummary": "MUS-guided repair synthesis (BMC K=10): 5 candidate(s) gate-checked, 4 certified, 1 rejected on Check 3",
+          "totalSolveMs": 1714.14,
+          "gateCalls": 5,
+          "best": "Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)",
+          "candidates": [
+            {
+              "label": "Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "CryptLock 2D Dungeon Adapter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Replace the One-Way Bone Gate at (4,3) with open floor",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "CryptLock 2D Dungeon Adapter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Move the Courtyard Lever from (1,1) to (6,1) in Zone 1",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "CryptLock 2D Dungeon Adapter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Drop the Exit Gate's Courtyard Lever requirement",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "CryptLock 2D Dungeon Adapter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Delete the Exit Gate at (7,4) (naive door-deleting edit)",
+              "status": "REJECTED_CHECK3",
+              "verdict": "CONFIRMED_SPEC_VIOLATION",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "SAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": "altar_relic_required",
+              "divergentOutcomeCount": 0,
+              "patch": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "room4-crumbling-bridge",
+      "domain": "2D grid game level (BMC)",
+      "args": {
+        "artifactPath": "apps/crypt-lock/src/presets/room2-bridge-trap.json"
+      },
+      "wallMs": 951,
+      "kind": "dungeon",
+      "mode": "bmc",
+      "runs": [
+        {
+          "target": null,
+          "defectVerdict": "CONFIRMED_DEADLOCK",
+          "verdict": "PROVEN_SAFE_SCOPED",
+          "musClauseIds": [
+            "crumbling_bridge_collapsed_0",
+            "exit_gate_requires_lever_9_1",
+            "lever_in_west_courtyard"
+          ],
+          "scopeSummary": "MUS-guided repair synthesis (BMC K=10): 4 candidate(s) gate-checked, 3 certified, 1 rejected on Check 3",
+          "totalSolveMs": 948.91,
+          "gateCalls": 4,
+          "best": "Reinforce the Crumbling Bridge at (5,1) into solid stone floor",
+          "candidates": [
+            {
+              "label": "Reinforce the Crumbling Bridge at (5,1) into solid stone floor",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "CryptLock 2D Dungeon Adapter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Drop the Exit Gate's Courtyard Lever requirement",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "CryptLock 2D Dungeon Adapter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Move the Courtyard Lever from (1,1) to (6,1) in Zone 1",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "CryptLock 2D Dungeon Adapter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Delete the Exit Gate at (9,1) (naive door-deleting edit)",
+              "status": "REJECTED_CHECK3",
+              "verdict": "CONFIRMED_SPEC_VIOLATION",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "SAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": "altar_relic_required",
+              "divergentOutcomeCount": 0,
+              "patch": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "who-va-2022-v2.0-Id10304_a",
+      "domain": "Clinical XLSForm (DAG)",
+      "args": {
+        "artifactPath": "fixtures/who-va/WHO_VA_2022_2_0.xml",
+        "targetOutcomeId": "Id10304_a"
+      },
+      "wallMs": 6159,
+      "kind": "xform",
+      "mode": "dag",
+      "runs": [
+        {
+          "target": "Id10304_a",
+          "defectVerdict": "CONFIRMED_DEADLOCK",
+          "verdict": "PROVEN_SAFE_SCOPED",
+          "musClauseIds": [
+            "rel_Id10334_c2",
+            "rel_Id10304_a_c1",
+            "rel_Id10304_a_c2"
+          ],
+          "scopeSummary": "MUS-guided repair synthesis (DAG 470 outcomes): 3 candidate(s) gate-checked, 2 certified, 1 rejected on Check 3; allowed to change: Id10304_a",
+          "totalSolveMs": 6133.75,
+          "gateCalls": 3,
+          "best": "Id10304_a: remove \"selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')\" from its relevance",
+          "candidates": [
+            {
+              "label": "Id10304_a: remove \"selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')\" from its relevance",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "milkway/rxeval 0.1.2 WASM",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": {
+                "nodeset": "/data/consented/illhistory/pregnancy_women/Id10304_a",
+                "shortName": "Id10304_a",
+                "before": "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')",
+                "after": "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')",
+                "removedConjunct": "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')"
+              }
+            },
+            {
+              "label": "Id10304_a: remove \"selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')\" from its relevance",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "milkway/rxeval 0.1.2 WASM",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": {
+                "nodeset": "/data/consented/illhistory/pregnancy_women/Id10304_a",
+                "shortName": "Id10304_a",
+                "before": "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')",
+                "after": "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')",
+                "removedConjunct": "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
+              }
+            },
+            {
+              "label": "Id10334: remove \"not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes'))\" from its relevance",
+              "status": "REJECTED_CHECK3",
+              "verdict": "CONFIRMED_SPEC_VIOLATION",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "SAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 18,
+              "patch": {
+                "nodeset": "/data/consented/illhistory/pregnancy_women/Id10334",
+                "shortName": "Id10334",
+                "before": "not(selected( /data/consented/illhistory/pregnancy_women/Id10312 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10299 , 'yes') and  /data/consented/deceased_CRVS/info_on_deceased/ageInYears2 >49) and not(selected( /data/consented/illhistory/pregnancy_women/Id10306 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10313 , 'yes'))",
+                "after": "not(selected( /data/consented/illhistory/pregnancy_women/Id10312 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10299 , 'yes') and  /data/consented/deceased_CRVS/info_on_deceased/ageInYears2 >49) and not(selected( /data/consented/illhistory/pregnancy_women/Id10306 , 'yes')) and not(selected( /data/consented/illhistory/pregnancy_women/Id10313 , 'yes'))",
+                "removedConjunct": "not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes'))"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "escrow-v2-arbitration",
+      "domain": "Finance escrow workflow (BMC)",
+      "args": {
+        "artifactPath": "fixtures/escrow/escrow-v2-arbitration-deadlock.json"
+      },
+      "wallMs": 2739,
+      "kind": "escrow",
+      "mode": "bmc",
+      "runs": [
+        {
+          "target": null,
+          "defectVerdict": "CONFIRMED_DEADLOCK",
+          "verdict": "PROVEN_SAFE_SCOPED",
+          "musClauseIds": [
+            "settle_rule",
+            "close_rule",
+            "fund_rule"
+          ],
+          "scopeSummary": "MUS-guided repair synthesis (BMC K=6): 15 candidate(s) gate-checked, 6 certified, 3 rejected on Check 3",
+          "totalSolveMs": 2736.03,
+          "gateCalls": 15,
+          "best": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)",
+          "candidates": [
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"close\" from the trapped state (hasReceipt=false, state=2)",
+              "status": "REJECTED_CHECK3",
+              "verdict": "CONFIRMED_SPEC_VIOLATION",
+              "checks": [
+                "SAT",
+                "SAT",
+                "SAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": "receipt_mandatory",
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "ir-interpreter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"refund\" from the trapped state (state=5)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"dispute\" from the trapped state (state=5)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "ir-interpreter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"close\" from the trapped state (hasReceipt=false, state=5)",
+              "status": "REJECTED_CHECK3",
+              "verdict": "CONFIRMED_SPEC_VIOLATION",
+              "checks": [
+                "SAT",
+                "SAT",
+                "SAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": "receipt_mandatory",
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"issue_receipt\" from the trapped state (hasReceipt=false, state=5)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"fund\" from the trapped state (state=5)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "ir-interpreter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "ir-interpreter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"refund\" from the trapped state (state=5)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"dispute\" from the trapped state (state=5)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "ir-interpreter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"close\" from the trapped state (hasReceipt=false, state=5)",
+              "status": "REJECTED_CHECK3",
+              "verdict": "CONFIRMED_SPEC_VIOLATION",
+              "checks": [
+                "SAT",
+                "SAT",
+                "SAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": "receipt_mandatory",
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"issue_receipt\" from the trapped state (hasReceipt=false, state=5)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"fund\" from the trapped state (state=5)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "ir-interpreter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "allDefectsCertified": true,
+    "room1": {
+      "certified": 4,
+      "rejectedCheck3": 1,
+      "best": "Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)"
+    },
+    "room4": {
+      "certified": 3,
+      "rejectedCheck3": 1,
+      "best": "Reinforce the Crumbling Bridge at (5,1) into solid stone floor"
+    },
+    "whoId10304a": {
+      "certified": 2,
+      "rejectedCheck3": 1,
+      "id10334RelaxationStatus": "REJECTED_CHECK3",
+      "id10334RelaxationChangedOutcomes": 18,
+      "replayEngine": "milkway/rxeval 0.1.2 WASM"
+    },
+    "escrowV2": {
+      "certified": 6,
+      "rejectedCheck3": 3,
+      "best": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)"
+    }
+  },
+  "transcripts": {
+    "stdioMcp": "benchmarks/kiro-transcripts/06b-mus-repair-synthesis-stdio-mcp.log",
+    "kiroCliAndStdio": "benchmarks/kiro-transcripts/06-mus-repair-synthesis.log"
+  },
+  "kiroCliSession": {
+    "command": "kiro-cli chat --no-interactive --trust-workspace --trust-tools=@branchwitness",
+    "kiroCliVersion": "3.8.1",
+    "toolCalls": 4,
+    "reported": {
+      "room1": {
+        "certified": 4,
+        "rejectedCheck3": 1
+      },
+      "room4": {
+        "certified": 2,
+        "rejectedCheck3": 1,
+        "rejectedReplay": 1,
+        "note": "Z3 picked a witness order the CryptEngine does not reproduce (lever toggles OFF when revisited); correctly not certified"
+      },
+      "whoId10304a": {
+        "certified": 2,
+        "rejectedCheck3": 1,
+        "id10334RelaxationChangedOutcomes": 18
+      },
+      "escrowV2": {
+        "certified": 6,
+        "rejectedCheck3": 3
+      }
+    }
+  }
+}

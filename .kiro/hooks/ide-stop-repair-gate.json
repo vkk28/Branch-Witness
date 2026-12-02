@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "3-Check repair gate on Stop",
+      "trigger": "Stop",
+      "description": "Kiro IDE 1.0 schema version of .kiro/hooks/stop-repair-gate.json: runs the existing stop-repair-gate.mjs (branchwitness gate on modified *patched|repaired|candidate* room presets, or BRANCHWITNESS_GATE_TARGET). Output goes to stderr; any rejection maps to exit 1 so the agent keeps working with the gate output as the reason.",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/stop-repair-gate.mjs 1>&2 || exit 1",
+        "timeout": 180
+      }
+    }
+  ]
+}

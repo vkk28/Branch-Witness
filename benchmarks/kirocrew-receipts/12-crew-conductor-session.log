@@ -1,0 +1,20 @@
+headless: poll=1 busy=1 items_open=0 items_total=0 wall_s=5.2
+headless: poll=2 busy=1 items_open=0 items_total=0 wall_s=11.0
+headless: poll=3 busy=1 items_open=0 items_total=0 wall_s=16.0
+headless: poll=4 busy=1 items_open=0 items_total=0 wall_s=21.1
+headless: poll=5 busy=1 items_open=0 items_total=0 wall_s=26.2
+headless: poll=6 busy=1 items_open=1 items_total=1 wall_s=31.3
+headless: poll=7 busy=1 items_open=1 items_total=1 wall_s=36.4
+headless: poll=8 busy=1 items_open=1 items_total=1 wall_s=41.4
+headless: poll=9 busy=1 items_open=1 items_total=1 wall_s=46.5
+headless: poll=10 busy=1 items_open=1 items_total=1 wall_s=51.6
+headless: poll=11 busy=1 items_open=1 items_total=1 wall_s=56.7
+headless: poll=12 busy=1 items_open=1 items_total=1 wall_s=61.8
+headless: poll=13 busy=1 items_open=1 items_total=1 wall_s=66.9
+headless: poll=14 busy=1 items_open=1 items_total=1 wall_s=71.9
+headless: poll=15 busy=1 items_open=1 items_total=1 wall_s=77.0
+headless: poll=16 busy=1 items_open=1 items_total=1 wall_s=82.1
+headless: poll=17 busy=1 items_open=1 items_total=1 wall_s=87.2
+headless: poll=18 busy=1 items_open=0 items_total=1 wall_s=92.3
+headless: poll=19 busy=0 items_open=0 items_total=1 wall_s=97.4
+{"status": "done", "completed": true, "asks": 0, "ask_events": [], "wall_s": 97.4, "credits": 2.802, "mode": "conductor", "agent": {"name": "kirocrew-conductor", "source": "default", "configured": "kirocrew-conductor"}, "approval_mode": "trust", "slot": "chat-3-1796214607", "run_id": "47c8492d96104f2c", "transcript": "/Users/varunkashyap/.kiro/crew/sessions/dashboard_chat-3-1796214607.jsonl", "items": {"total": 1, "terminal": 1, "open": 0}, "cwd": "/Users/varunkashyap/Desktop/BranchWitness", "error": "", "unclosed": [], "started": true, "exit_code": 0}

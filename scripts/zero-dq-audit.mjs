@@ -119,28 +119,44 @@ record(
   !hasSpookyInTriage && hasFamilyInterview ? "Verified clean clinical editorial copy" : "Copy guardrail violation"
 );
 
-// 8. Real Kiro CLI transcripts, 2026 bugfix.md specs, and 3-check gate receipts
+// 8. Real Kiro CLI transcripts, 2026 bugfix.md specs, and 3-check gate receipts (present & not gitignored)
+const isGitIgnored = (relPath) => {
+  try {
+    execFileSync("git", ["check-ignore", "-q", relPath], { cwd: rootDir });
+    return true;
+  } catch {
+    return false;
+  }
+};
 const requiredArtifacts = [
   ".kiro/specs/branchwitness-core-and-adapters/requirements.md",
   ".kiro/specs/branchwitness-core-and-adapters/design.md",
   ".kiro/specs/branchwitness-core-and-adapters/tasks.md",
+  ".kiro/specs/mus-guided-repair-synthesis/requirements.md",
+  ".kiro/specs/mus-guided-repair-synthesis/design.md",
+  ".kiro/specs/mus-guided-repair-synthesis/tasks.md",
   ".kiro/specs/cryptlock-room1-softlock/bugfix.md",
   ".kiro/specs/who-va-id10304a/bugfix.md",
   "packages/branchwitness-core/tests/oracle.pbt.test.ts",
   "benchmarks/kiro-transcripts/01-specs-generation.log",
   "benchmarks/kiro-transcripts/02-pbt-oracle-suite.log",
   "benchmarks/kiro-transcripts/03-flow-patcher-exorcise.log",
+  "benchmarks/kiro-transcripts/06-mus-repair-synthesis.log",
   "benchmarks/gate-receipts/pre-tool-use-blocked.log",
   "benchmarks/gate-receipts/stop-hook-cheat-rejected.log",
   "benchmarks/gate-receipts/room1-kiro-repaired-gate.json",
   "benchmarks/gate-receipts/who-va-id10304a-gate.json",
+  "benchmarks/gate-receipts/mus-repair-synthesis-receipt.json",
 ];
 const missingArtifacts = requiredArtifacts.filter((f) => !fs.existsSync(path.join(rootDir, f)));
+const ignoredArtifacts = requiredArtifacts.filter((f) => isGitIgnored(f));
 record(
   "DQ-08",
-  "Real Kiro CLI specs, PBT suite, transcripts & 3-check gate receipts",
-  missingArtifacts.length === 0,
-  missingArtifacts.length === 0 ? `${requiredArtifacts.length}/${requiredArtifacts.length} present` : `Missing: ${missingArtifacts.join(", ")}`
+  "Real Kiro CLI specs, PBT suite, transcripts & 3-check gate receipts (un-ignored)",
+  missingArtifacts.length === 0 && ignoredArtifacts.length === 0,
+  missingArtifacts.length === 0 && ignoredArtifacts.length === 0
+    ? `${requiredArtifacts.length}/${requiredArtifacts.length} present & un-ignored`
+    : `Missing: [${missingArtifacts.join(", ")}] Ignored: [${ignoredArtifacts.join(", ")}]`
 );
 
 // 9. Playwright E2E report passed with crossOriginIsolated === true

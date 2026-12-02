@@ -1,0 +1,26 @@
+headless: poll=1 busy=1 items_open=0 items_total=0 wall_s=5.1
+headless: poll=2 busy=1 items_open=0 items_total=0 wall_s=10.9
+headless: poll=3 busy=1 items_open=0 items_total=0 wall_s=16.0
+headless: poll=4 busy=1 items_open=0 items_total=0 wall_s=21.1
+headless: poll=5 busy=1 items_open=0 items_total=0 wall_s=26.1
+headless: poll=6 busy=1 items_open=0 items_total=0 wall_s=31.2
+headless: poll=7 busy=1 items_open=0 items_total=0 wall_s=36.2
+headless: poll=8 busy=1 items_open=0 items_total=0 wall_s=41.3
+headless: poll=9 busy=1 items_open=0 items_total=0 wall_s=46.4
+headless: poll=10 busy=1 items_open=0 items_total=0 wall_s=51.5
+headless: poll=11 busy=1 items_open=0 items_total=0 wall_s=56.5
+headless: poll=12 busy=1 items_open=0 items_total=0 wall_s=61.6
+headless: poll=13 busy=1 items_open=0 items_total=0 wall_s=66.7
+headless: poll=14 busy=1 items_open=0 items_total=0 wall_s=71.7
+headless: poll=15 busy=1 items_open=0 items_total=0 wall_s=76.8
+headless: poll=16 busy=1 items_open=0 items_total=0 wall_s=81.9
+headless: poll=17 busy=1 items_open=0 items_total=0 wall_s=86.9
+headless: poll=18 busy=1 items_open=0 items_total=0 wall_s=92.0
+headless: poll=19 busy=1 items_open=0 items_total=0 wall_s=97.1
+headless: poll=20 busy=1 items_open=0 items_total=0 wall_s=102.1
+headless: poll=21 busy=1 items_open=0 items_total=0 wall_s=107.2
+headless: poll=22 busy=1 items_open=0 items_total=0 wall_s=112.2
+headless: poll=23 busy=1 items_open=0 items_total=0 wall_s=117.3
+headless: poll=24 busy=1 items_open=0 items_total=0 wall_s=122.4
+headless: poll=25 busy=0 items_open=0 items_total=0 wall_s=127.4
+{"status": "done", "completed": true, "asks": 0, "ask_events": [], "wall_s": 127.4, "credits": 2.9764, "mode": "chat", "agent": {"name": "kirocrew", "source": "default", "configured": ""}, "approval_mode": "trust", "slot": "chat-2-1796214428", "run_id": "50e6b08dd6b34311", "transcript": "/Users/varunkashyap/.kiro/crew/sessions/dashboard_chat-2-1796214428.jsonl", "items": {}, "cwd": "/Users/varunkashyap/Desktop/BranchWitness", "error": "", "unclosed": [], "started": true, "exit_code": 0}

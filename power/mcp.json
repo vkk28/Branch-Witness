@@ -5,7 +5,15 @@
       "args": [
         "../packages/branchwitness-mcp/dist/server.js"
       ],
-      "env": {}
+      "env": {},
+      "autoApprove": [
+        "compile_ears_or_bugfix_spec",
+        "discover_divergences",
+        "check_deadlocks_and_mus",
+        "replay_witness",
+        "verify_repair_gate",
+        "synthesize_verified_repairs"
+      ]
     }
   }
 }

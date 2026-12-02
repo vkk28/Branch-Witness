@@ -7,30 +7,19 @@
  */
 
 import fs from "node:fs";
-import path from "node:path";
 import {
   checkBmcDeadlocksAndMus,
   checkDagReachabilityAndMus,
   compileEarsOrBugfixSpec,
   discoverDagDivergences,
   disposeZ3,
-  nodeRepairBackend,
   scanDagReachability,
-  synthesizeVerifiedRepairs,
   verifyRepairGate,
-  type RepairSynthesisResult,
 } from "@branchwitness/core";
-import { CryptLockAdapter, type DungeonRoomSpec } from "@branchwitness/adapter-cryptlock";
-import {
-  createXFormAdapter,
-  TriageFlowchartAdapter,
-  xformReplayVerifier,
-  type TriageFlowchartSpec,
-  type XFormArtifact,
-} from "@branchwitness/adapter-xform";
-import { EscrowAdapter, type EscrowWorkflow } from "@branchwitness/custom-adapter";
-import { loadArtifactToIR, type LoadedArtifact } from "./artifact-loader.js";
-import { replayWitnessInRxEvalNode } from "./xform-replay.js";
+import type { DungeonRoomSpec } from "@branchwitness/adapter-cryptlock";
+import type { TriageFlowchartSpec, XFormArtifact } from "@branchwitness/adapter-xform";
+import { loadArtifactToIR } from "./artifact-loader.js";
+import { stripArtifacts, synthesizeForArtifact } from "./repair-runner.js";
 
 function getFlagValue(args: string[], name: string): string | undefined {
   const idx = args.indexOf(name);
@@ -256,59 +245,6 @@ async function run(): Promise<number> {
     return runs.every((r) => !r.result.defectFound || r.result.certified) ? 0 : 2;
   }
   throw new Error(`Unknown command: ${cmd}`);
-}
-
-/** Drops bulky artifact bodies (patched XML) and IRs from JSON output; the verdicts stay intact. */
-function stripArtifacts(result: RepairSynthesisResult<unknown>) {
-  return {
-    ...result,
-    candidates: result.candidates.map(({ artifact: _a, patchedIR: _ir, ...c }) => c),
-    certified: result.certified ? { ...result.certified, artifact: undefined, patchedIR: undefined } : null,
-  };
-}
-
-async function synthesizeForArtifact(
-  loaded: LoadedArtifact,
-  target: string | undefined
-): Promise<Array<{ target?: string; result: RepairSynthesisResult<unknown> }>> {
-  const backend = nodeRepairBackend;
-  if (loaded.ir.mode === "bmc") {
-    const result =
-      loaded.kind === "dungeon"
-        ? await synthesizeVerifiedRepairs({ backend, adapter: CryptLockAdapter, artifact: loaded.raw as DungeonRoomSpec })
-        : loaded.kind === "escrow"
-          ? await synthesizeVerifiedRepairs({ backend, adapter: EscrowAdapter, artifact: loaded.raw as EscrowWorkflow })
-          : await synthesizeVerifiedRepairs({ backend, ir: loaded.ir });
-    return [{ result: result as RepairSynthesisResult<unknown> }];
-  }
-  const targets = target
-    ? [target]
-    : (await scanDagReachability(loaded.ir)).unreachable.map((u) => u.outcomeId).slice(0, 5);
-  const runs: Array<{ target?: string; result: RepairSynthesisResult<unknown> }> = [];
-  for (const t of targets) {
-    let result: RepairSynthesisResult<unknown>;
-    if (loaded.kind === "xform") {
-      const artifact: XFormArtifact = { id: path.basename(loaded.path), xml: loaded.xml! };
-      result = await synthesizeVerifiedRepairs({
-        backend,
-        adapter: createXFormAdapter(replayWitnessInRxEvalNode),
-        artifact,
-        targetOutcomeId: t,
-        replayCandidate: xformReplayVerifier(replayWitnessInRxEvalNode),
-      });
-    } else if (loaded.kind === "flowchart") {
-      result = await synthesizeVerifiedRepairs({
-        backend,
-        adapter: TriageFlowchartAdapter,
-        artifact: loaded.raw as TriageFlowchartSpec,
-        targetOutcomeId: t,
-      });
-    } else {
-      result = await synthesizeVerifiedRepairs({ backend, ir: loaded.ir, targetOutcomeId: t });
-    }
-    runs.push({ target: t, result });
-  }
-  return runs;
 }
 
 let exitCode = 0;

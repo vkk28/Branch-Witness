@@ -1,0 +1,56 @@
+=== KIROCREW STATUS, USAGE & CRON HISTORY ===
+Kiro Crew v0.14.0 👻
+
+  Uptime:      1h 14m
+  Sessions:    0
+  Messages:    2
+  Tool calls:  34
+  Subagents:   0
+  Cron jobs:   1
+  Lessons:     2
+  Memory:      369 MiB rss, session ceiling 4096 MiB
+  Version:     aligned (0.14.0)
+Usage 2026-11-26 .. 2026-12-02 (7 days, by day)
+Day         Credits  Turns
+2026-11-26     0.00      0
+2026-11-27     0.00      0
+2026-11-28     0.00      0
+2026-11-29     0.00      0
+2026-11-30     0.00      0
+2026-12-01     0.00      0
+2026-12-02     7.12      8
+TOTAL          7.12      8
+2026-12-02 17:57:06  success  71.5s  run=9706958925a84463a4594c1e1f216317  Try running the watcher.Scan 2 is done, and the verified SHAs are saved in `/Users/varunkashyap
+=== KIRO-CLI SESSIONS ===
+[38;5;12m
+Chat sessions for /Users/varunkashyap/Desktop/BranchWitness:
+
+[0mChat SessionId: [38;5;141msess_e387fbc5-e125-4437-ab49-502d10b3027b
+[0m  [2m49 seconds ago[0m | [AGENT SYSTEM PROMPT] | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_afeb3075-966d-4c3e-ada1-cecc5fdf08c1
+[0m  [2m1 minutes ago[0m | [AGENT SYSTEM PROMPT] | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_4a472d05-483c-40b1-9c4e-fdf4edaa27fa
+[0m  [2m3 minutes ago[0m | [AGENT SYSTEM PROMPT] | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_ab10203f-012d-4c99-8dbf-0dd5e81bba4b
+[0m  [2m3 minutes ago[0m | Execute Pre-Release Verification Checklist | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_948141b7-e53e-469f-b405-a42aa9ec34d7
+[0m  [2m4 minutes ago[0m | Analyze Room1 Presets and WHO_VA Divergences | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_70ca85f5-ddc8-4073-8057-e742b67676ff
+[0m  [2m22 minutes ago[0m | Execute Z3 Repair Protocol For Deadlock Specs | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_38d90033-248c-4b5a-99fc-ea3615410855
+[0m  [2m24 minutes ago[0m | Implement Property-Based Test Suite For Branchwitness | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_96ccdd9d-c08d-44d2-b05c-90d8dd7853cd
+[0m  [2m31 minutes ago[0m | Read Files And Generate Five Kiro Specifications | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+Chat SessionId: [38;5;141msess_4094a2ec-e9c3-47e7-ac57-60c0d8b07637
+[0m  [2m13 hours ago[0m | New Session | [2mv3[0m | [2mlocal[0m | [2midle[0m
+
+To delete a session, use: kiro-cli chat --delete-session <SESSION_ID>
+

@@ -1,0 +1,110 @@
+=== KIROCREW APP ENABLE ===
+… applying enable for branchwitness-watch through the running gateway (may take up to 5 minutes)
+✅ enabled branchwitness-watch
+   Agents registered: 1
+   Skills registered: 1
+   Backend: port 9100 (starting)
+=== KIROCREW APP LIST ===
+NAME                      VERSION    STATUS     DISPLAY NAME
+auto-improvement          1.0.3      disabled   Auto-Improvement
+auto-research             0.1.2      disabled   Research Lab
+aws-control               0.1.2      disabled   AWS Control
+branchwitness-watch       1.0.0      enabled    BranchWitness Watch
+code-review-sage          0.9.5      disabled   Code Review Sage
+crew-companion            1.0.1      disabled   Crew Companion
+design-critique           1.0.3      disabled   Design Critique
+design-tweak              0.10.1     disabled   Design Tweak
+dev-fleet                 1.0.1      disabled   Dev Fleet
+file-explorer             1.0.2      disabled   Files
+issue-radar               0.1.2      disabled   Issue Radar
+md-notebook               1.0.2      disabled   Notes
+mochi                     0.1.1      disabled   Mochi
+ops-mission-control       0.1.2      disabled   Ops Mission Control
+papyrus                   0.2.2      disabled   Papyrus
+spec-builder              0.1.2      disabled   Spec Builder
+workflows                 1.0.0      disabled   Workflows
+=== KIROCREW APP INFO ===
+{
+  "name": "branchwitness-watch",
+  "version": "1.0.0",
+  "displayName": "BranchWitness Watch",
+  "enabled": true,
+  "installedAt": "2026-12-02T12:15:35Z",
+  "updatedAt": "2026-12-02T12:17:24Z",
+  "source": "/Users/varunkashyap/Desktop/branchwitness-watch",
+  "origin": "local",
+  "resources": "gateway",
+  "lifecycle": "gateway",
+  "schemaVersion": 2,
+  "dev": false,
+  "defaultOnBackfilled": false,
+  "sessionApprovalConsentPending": false,
+  "memberThreadsConsented": false,
+  "approvedGrantsStored": true,
+  "approvedGrants": {
+    "api": [
+      "/api/apps/branchwitness-watch",
+      "/api/apps/branchwitness-watch/*"
+    ],
+    "events": []
+  },
+  "manifest": {
+    "name": "branchwitness-watch",
+    "version": "1.0.0",
+    "displayName": "BranchWitness Watch",
+    "description": "Autonomous Kiro Crew upstream watcher for BranchWitness v4.0: persists last-verified commit SHAs for vkk28/Branch-Witness and SwissTPH/WHO-VA, runs scheduled Z3 formal verification diffs & anti-cheat repair gates via branchwitness-mcp, and surfaces deletion-minimal MUS alerts.",
+    "author": "Varun Kashyap",
+    "license": "MIT",
+    "agents": [
+      "agents/branchwitness-watcher.json"
+    ],
+    "skills": [
+      "skills/upstream-watch"
+    ],
+    "crons": [
+      {
+        "name": "branchwitness-upstream-watch",
+        "every": 1800,
+        "message": "Run stateful BranchWitness Watch upstream scan over vkk28/Branch-Witness and SwissTPH/WHO-VA using branchwitness-mcp, update verified SHAs, and report any Z3 deadlock, divergence, or Check 3 anti-cheat alerts."
+      }
+    ],
+    "ui": {
+      "entry": "dist/index.mjs",
+      "pages": [
+        {
+          "route": "/apps/branchwitness-watch",
+          "label": "BranchWitness Watch",
+          "icon": "ShieldCheck"
+        }
+      ]
+    },
+    "backend": {
+      "entryPoint": "backend/server.py"
+    },
+    "permissions": {
+      "api": [
+        "/api/apps/branchwitness-watch",
+        "/api/apps/branchwitness-watch/*"
+      ],
+      "storage": true,
+      "network": true,
+      "cron": true
+    },
+    "tags": [
+      "formal-verification",
+      "z3",
+      "xlsform",
+      "who-va",
+      "cryptlock",
+      "kiroween"
+    ],
+    "repository": "https://github.com/vkk28/Branch-Witness",
+    "iconPath": "assets/icon.png",
+    "highlights": [
+      "Stateful last-verified-SHA tracker monitoring vkk28/Branch-Witness and SwissTPH/WHO-VA",
+      "Scheduled upstream watch cron invoking deterministic Z3 blind diffing and 3-Check Anti-Cheat Gates",
+      "Surfaces deletion-minimal MUS conflict alerts for WHO VA Id10304_a and CryptLock puzzle packs",
+      "100% local Z3 verification ($0 runtime LLM cost) integrated with branchwitness-mcp"
+    ]
+  }
+}
