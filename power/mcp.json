@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "branchwitness": {
+      "command": "node",
+      "args": [
+        "../packages/branchwitness-mcp/dist/server.js"
+      ],
+      "env": {}
+    }
+  }
+}

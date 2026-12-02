@@ -1,0 +1,109 @@
+{
+  "passed": true,
+  "verdict": "PROVEN_SAFE_SCOPED",
+  "checks": [
+    {
+      "checkNumber": 1,
+      "name": "Defect Eliminated (Zero Reachable Soft-Locks)",
+      "expected": "UNSAT",
+      "actual": "UNSAT",
+      "passed": true,
+      "solveMs": 269.28,
+      "detail": "Z3 UNSAT: zero reachable soft-lock states within horizon K=10"
+    },
+    {
+      "checkNumber": 2,
+      "name": "Non-Vacuous Goal Reachability",
+      "expected": "SAT",
+      "actual": "SAT",
+      "passed": true,
+      "solveMs": 269.28,
+      "detail": "Z3 SAT: genuine qualifying path reaches Goal in 4 macro-steps",
+      "witnessTrace": [
+        {
+          "stepIndex": 0,
+          "action": "claim_altar_relic",
+          "transitionId": "tr_relic",
+          "sourceRef": "5,1",
+          "stateBefore": {
+            "zone": 0,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          },
+          "stateAfter": {
+            "zone": 0,
+            "hasIronKey": false,
+            "hasRelic": true,
+            "leverOn": false
+          }
+        },
+        {
+          "stepIndex": 1,
+          "action": "activate_courtyard_lever",
+          "transitionId": "tr_lever",
+          "sourceRef": "1,1",
+          "stateBefore": {
+            "zone": 0,
+            "hasIronKey": false,
+            "hasRelic": true,
+            "leverOn": false
+          },
+          "stateAfter": {
+            "zone": 0,
+            "hasIronKey": false,
+            "hasRelic": true,
+            "leverOn": true
+          }
+        },
+        {
+          "stepIndex": 2,
+          "action": "pickup_iron_key",
+          "transitionId": "tr_iron_key",
+          "sourceRef": "7,3",
+          "stateBefore": {
+            "zone": 0,
+            "hasIronKey": false,
+            "hasRelic": true,
+            "leverOn": true
+          },
+          "stateAfter": {
+            "zone": 0,
+            "hasIronKey": true,
+            "hasRelic": true,
+            "leverOn": true
+          }
+        },
+        {
+          "stepIndex": 3,
+          "action": "unlock_exit_gate_7_4_Z0_to_Z2",
+          "transitionId": "tr_exit_gate_7_4_0_2",
+          "sourceRef": "7,4",
+          "stateBefore": {
+            "zone": 0,
+            "hasIronKey": true,
+            "hasRelic": true,
+            "leverOn": true
+          },
+          "stateAfter": {
+            "zone": 2,
+            "hasIronKey": true,
+            "hasRelic": true,
+            "leverOn": true
+          }
+        }
+      ]
+    },
+    {
+      "checkNumber": 3,
+      "name": "Unchanged Behavior / Anti-Cheat Preservation",
+      "expected": "UNSAT",
+      "actual": "UNSAT",
+      "passed": true,
+      "solveMs": 98.67,
+      "detail": "Z3 UNSAT (98.67 ms): all 1 required progression milestone(s) mathematically mandatory before Goal"
+    }
+  ],
+  "totalSolveMs": 368,
+  "scopeSummary": "3-Check BMC Repair Gate (K=10): ALL 3 PASSED"
+}

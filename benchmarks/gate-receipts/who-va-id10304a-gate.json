@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "verdict": "PROVEN_SAFE_SCOPED",
+  "checks": [
+    {
+      "checkNumber": 1,
+      "name": "Defect Eliminated (Id10304_a Not Deadlocked)",
+      "expected": "UNSAT",
+      "actual": "UNSAT",
+      "passed": true,
+      "solveMs": 168.59,
+      "detail": "Defect eliminated: \"Id10304_a\" contradiction is no longer unsatisfiable"
+    },
+    {
+      "checkNumber": 2,
+      "name": "Non-Vacuous Qualifying Path (Id10304_a Reachable)",
+      "expected": "SAT",
+      "actual": "SAT",
+      "passed": true,
+      "solveMs": 168.59,
+      "detail": "Z3 SAT (168.44 ms): minimized qualifying witness synthesized for \"Id10304_a\"",
+      "witnessInputs": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10304": "yes",
+        "Id10313": "dk",
+        "Id10334": "other",
+        "ageInYears2": 50,
+        "isAdult": "1"
+      }
+    },
+    {
+      "checkNumber": 3,
+      "name": "Unchanged Behavior Preservation (All Other Outcomes)",
+      "expected": "UNSAT",
+      "actual": "UNSAT",
+      "passed": true,
+      "solveMs": 164.84,
+      "detail": "Z3 UNSAT (164.84 ms): all 469/469 non-allowlisted outcomes proven mathematically unchanged",
+      "divergentOutcomeIds": []
+    }
+  ],
+  "totalSolveMs": 333.49,
+  "scopeSummary": "3-Check DAG Repair Gate (470 outcomes checked): ALL 3 PASSED"
+}

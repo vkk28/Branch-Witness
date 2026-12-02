@@ -1,0 +1,13 @@
+{
+  "name": "branchwitness-non-vacuous-repair-gate",
+  "version": "1",
+  "description": "Stop / AgentStop 3-Check Z3 Repair Gate: runs branchwitness gate before allowing flow-patcher to finish, exiting code 2 if any soft-lock remains or any progression/clinical invariant was cheated.",
+  "enabled": true,
+  "when": {
+    "type": "agentStop"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "node .kiro/hooks/scripts/stop-repair-gate.mjs"
+  }
+}

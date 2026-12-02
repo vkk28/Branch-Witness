@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-02T11:38:38.134Z",
+  "rxformCommit": "06a3d46f + Section.required group-bind patch",
+  "pyxformVersion": "4.5.0",
+  "results": [
+    {
+      "fixture": "WHO_VA_2022_1_1",
+      "pyxformBindCount": 470,
+      "rxformBindCount": 470,
+      "matchedBinds": 470,
+      "parityRatio": "470/470",
+      "rxformNativeMs": 30.22,
+      "pyxformMs": 525.28,
+      "pass": true,
+      "mismatches": []
+    },
+    {
+      "fixture": "WHO_VA_2022_2_0",
+      "pyxformBindCount": 470,
+      "rxformBindCount": 470,
+      "matchedBinds": 470,
+      "parityRatio": "470/470",
+      "rxformNativeMs": 58.83,
+      "pyxformMs": 956.21,
+      "pass": true,
+      "mismatches": []
+    }
+  ]
+}

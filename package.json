@@ -1,0 +1,43 @@
+{
+  "name": "branchwitness",
+  "version": "4.0.0",
+  "private": true,
+  "description": "BranchWitness v4.0 — Client-side Z3 WebAssembly formal verification skeleton powering TriageWitness (WHO 2022 Verbal Autopsy / XLSForm) and CryptLock (2D Haunted Dungeon Soft-Lock Studio).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vkk28/Branch-Witness"
+  },
+  "homepage": "https://github.com/vkk28/Branch-Witness",
+  "bugs": {
+    "url": "https://github.com/vkk28/Branch-Witness/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=1 build",
+    "build:core": "pnpm --filter @branchwitness/core build",
+    "build:cli": "pnpm --filter @branchwitness/cli build",
+    "build:mcp": "pnpm --filter @branchwitness/mcp build",
+    "build:crypt": "pnpm --filter @branchwitness/crypt-lock build",
+    "build:triage": "pnpm --filter @branchwitness/triage-witness build",
+    "dev:crypt": "pnpm --filter @branchwitness/crypt-lock dev",
+    "dev:triage": "pnpm --filter @branchwitness/triage-witness dev",
+    "test": "vitest run",
+    "test:pbt": "vitest run --grep \"PBT|Correctness Property|Oracle\"",
+    "lint:boundaries": "node scripts/check-core-boundaries.mjs",
+    "verify:parity": "node scripts/verify-rxform-parity.mjs",
+    "verify:e2e": "node scripts/run-playwright-e2e.mjs",
+    "audit:zero-dq": "node scripts/zero-dq-audit.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "fast-check": "^3.23.2",
+    "playwright": "^1.51.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

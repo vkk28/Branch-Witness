@@ -1,0 +1,32 @@
+{
+  "name": "@branchwitness/core",
+  "version": "4.0.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "100% domain-agnostic Z3 WebAssembly formal verification skeleton (StateWorkflowIR, quotient/cone slicer, blind diff, two-phase soft-lock + deletion-minimal MUS, 3-check non-vacuous repair gate).",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vkk28/Branch-Witness"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
+    "./worker": {
+      "types": "./dist/browser-worker.d.ts",
+      "import": "./dist/browser-worker.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "z3-solver": "5.4.1"
+  }
+}

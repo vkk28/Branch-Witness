@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rxform</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://milkway.github.io/rxform/en/index.html">
+<link rel="alternate" hreflang="pt" href="https://milkway.github.io/rxform/pt/index.html">
+<link rel="alternate" hreflang="fr" href="https://milkway.github.io/rxform/fr/index.html">
+<link rel="alternate" hreflang="es" href="https://milkway.github.io/rxform/es/index.html">
+<link rel="alternate" hreflang="x-default" href="https://milkway.github.io/rxform/en/index.html">
+<script>
+var langs = ["en", "pt", "fr", "es"];
+var pick = (navigator.languages || [navigator.language || "en"])
+  .map(function (l) { return l.slice(0, 2).toLowerCase(); })
+  .find(function (l) { return langs.indexOf(l) !== -1; }) || "en";
+location.replace(pick + "/index.html");
+</script>
+<meta http-equiv="refresh" content="0; url=en/index.html">
+</head>
+<body>
+<p><a href="en/index.html">English</a> · <a href="pt/index.html">Português</a> · <a href="fr/index.html">Français</a> · <a href="es/index.html">Español</a></p>
+</body>
+</html>

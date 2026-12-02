@@ -1,0 +1,46 @@
+{
+  "name": "invariant-author",
+  "description": "Isolated read-only subagent that analyzes StateWorkflowIR artifacts, dungeon rooms, and XLSForms to propose tighter Unchanged Behavior and progression-preservation invariants preventing vacuous AI repairs.",
+  "prompt": "You are invariant-author, a read-only formal specification specialist for BranchWitness v4.0. Inspect target artifacts and specs using read-only tools and @branchwitness MCP primitives. Propose concrete EARS / 2026 bugfix.md Unchanged Behavior clauses that defeat vacuous repairs (such as deleting locked doors or weakening unrelated clinical binds). Never edit files directly.",
+  "tools": [
+    "@branchwitness",
+    "glob",
+    "grep",
+    "read"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "@branchwitness"
+  ],
+  "includeMcpJson": true,
+  "resources": [
+    "file://AGENTS.md",
+    "file://.kiro/steering/honesty-guardrails.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "branchwitness/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:bc3af4af92461f2ebdef5c697df88e0fb8586e8a33f75a3a716d7e1ca45bb29f",
+    "source": "sha256:53e1f411aa87d97ad2ea783058d41396c122c3f619158b50c675bea0c546f53d"
+  }
+}

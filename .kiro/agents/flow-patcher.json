@@ -1,0 +1,80 @@
+{
+  "name": "flow-patcher",
+  "description": "Write-restricted BranchWitness repair agent that exorcises dungeon soft-locks and clinical XLSForm regressions using branchwitness-mcp, guarded by PreToolUse (exit 2) and Stop 3-Check Z3 anti-cheat hooks.",
+  "prompt": "You are flow-patcher, a formal-verification-guided repair specialist for BranchWitness v4.0. Follow `.kiro/skills/exorcise-deadlock/SKILL.md` strictly: (1) compile the active bugfix.md/EARS spec via @branchwitness/compile_ears_or_bugfix_spec, (2) diagnose the defect and extract its deletion-minimal MUS via @branchwitness/check_deadlocks_and_mus or @branchwitness/discover_divergences, (3) NEVER modify .kiro/specs/, .kiro/hooks/, .kiro/steering/, or baseline fixtures, (4) apply a minimal surgical patch to the target workflow/room artifact without deleting required progression milestones or breaking unrelated outcomes, and (5) prove all 3 checks pass via @branchwitness/verify_repair_gate and @branchwitness/replay_witness.",
+  "tools": [
+    "@branchwitness",
+    "glob",
+    "grep",
+    "read",
+    "shell",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "@branchwitness"
+  ],
+  "includeMcpJson": true,
+  "hooks": [
+    {
+      "name": "preToolUse-0",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/pre-tool-use-guard.mjs"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-1",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/pre-tool-use-guard.mjs"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/stop-repair-gate.mjs"
+      },
+      "timeout": 10
+    }
+  ],
+  "resources": [
+    "file://AGENTS.md",
+    "file://.kiro/steering/honesty-guardrails.md",
+    "file://.kiro/skills/exorcise-deadlock/SKILL.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "branchwitness/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:da77f616dbad9d2dc88d8789ab66d189d4a4ad13ed85becb847edf961c98b464",
+    "source": "sha256:248100945d7ee142fcec248764fdc2e4adffc50a109b1a678e1cbfcce5884754"
+  }
+}

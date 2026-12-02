@@ -1,0 +1,17 @@
+[package]
+name = "rxform-wasm"
+version = "0.1.5"
+edition = "2021"
+license = "BSD-2-Clause"
+description = "WebAssembly bindings for patched milkway/rxform (06a3d46f + Section.required group-bind fix)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rxform = { path = "../rxform" }
+wasm-bindgen = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true

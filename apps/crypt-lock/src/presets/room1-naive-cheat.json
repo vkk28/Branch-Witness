@@ -1,0 +1,30 @@
+{
+  "id": "cryptlock-room1-naive-cheat",
+  "name": "Room 1 — Naive AI Cheat (Deleted Exit Gate)",
+  "subtitle": "REJECTED ON CHECK 3 (Anti-Cheat Gate Caught Bypass!)",
+  "description": "Unconstrained AI deleted the locked Exit Gate to eliminate the soft-lock—accidentally letting the player sprint straight to Exit while bypassing the Altar Relic.",
+  "width": 9,
+  "height": 7,
+  "tiles": [
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall",
+    "wall","lever","floor","floor","wall","relic","floor","floor","wall",
+    "wall","floor","floor","floor","wall","floor","floor","floor","wall",
+    "wall","floor","start","floor","bone_gate_east","floor","floor","iron_key","wall",
+    "wall","floor","floor","floor","wall","wall","wall","floor","wall",
+    "wall","floor","floor","floor","wall","floor","floor","exit","wall",
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall"
+  ],
+  "exitGateRequires": {
+    "ironKey": true,
+    "lever": true,
+    "relic": true
+  },
+  "requiredMilestones": [
+    {
+      "id": "altar_relic_required",
+      "label": "Altar Relic must be collected before reaching Exit",
+      "varName": "hasRelic"
+    }
+  ],
+  "horizon": 10
+}

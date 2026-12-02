@@ -1,0 +1,31 @@
+{
+  "name": "@branchwitness/triage-witness",
+  "version": "4.0.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "description": "TriageWitness — WHO 2022 Verbal Autopsy / XLSForm & Visual Clinical Triage Verifier powered by Z3, rxform, rxeval WASM and @getodk/xforms-engine.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vkk28/Branch-Witness"
+  },
+  "scripts": {
+    "dev": "vite --port 4174",
+    "build": "vite build",
+    "preview": "vite preview --port 4174"
+  },
+  "dependencies": {
+    "@branchwitness/core": "workspace:*",
+    "@getodk/xforms-engine": "1.1.1",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "z3-solver": "5.4.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.2.0"
+  }
+}

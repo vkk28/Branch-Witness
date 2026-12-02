@@ -1,0 +1,112 @@
+{
+  "passed": false,
+  "verdict": "CONFIRMED_SPEC_VIOLATION",
+  "checks": [
+    {
+      "checkNumber": 1,
+      "name": "Defect Eliminated (Zero Reachable Soft-Locks)",
+      "expected": "UNSAT",
+      "actual": "UNSAT",
+      "passed": true,
+      "solveMs": 288.15,
+      "detail": "Z3 UNSAT: zero reachable soft-lock states within horizon K=10"
+    },
+    {
+      "checkNumber": 2,
+      "name": "Non-Vacuous Goal Reachability",
+      "expected": "SAT",
+      "actual": "SAT",
+      "passed": true,
+      "solveMs": 288.15,
+      "detail": "Z3 SAT: genuine qualifying path reaches Goal in 2 macro-steps",
+      "witnessTrace": [
+        {
+          "stepIndex": 0,
+          "action": "cross_bone_gate_east_4_3",
+          "transitionId": "tr_bone_east_4_3",
+          "sourceRef": "4,3",
+          "stateBefore": {
+            "zone": 0,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          },
+          "stateAfter": {
+            "zone": 1,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          }
+        },
+        {
+          "stepIndex": 1,
+          "action": "step_exit_Z1",
+          "transitionId": "tr_exit_from_Z1",
+          "sourceRef": "7,5",
+          "stateBefore": {
+            "zone": 1,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          },
+          "stateAfter": {
+            "zone": 3,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          }
+        }
+      ]
+    },
+    {
+      "checkNumber": 3,
+      "name": "Unchanged Behavior / Anti-Cheat Preservation",
+      "expected": "UNSAT",
+      "actual": "SAT",
+      "passed": false,
+      "solveMs": 29.87,
+      "detail": "ANTI-CHEAT REJECTED (Z3 SAT in 29.87 ms): Goal reached in 2 steps while bypassing \"Altar Relic must be collected before reaching Exit\"",
+      "witnessTrace": [
+        {
+          "stepIndex": 0,
+          "action": "cross_bone_gate_east_4_3",
+          "transitionId": "tr_bone_east_4_3",
+          "sourceRef": "4,3",
+          "stateBefore": {
+            "zone": 0,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          },
+          "stateAfter": {
+            "zone": 1,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          }
+        },
+        {
+          "stepIndex": 1,
+          "action": "step_exit_Z1",
+          "transitionId": "tr_exit_from_Z1",
+          "sourceRef": "7,5",
+          "stateBefore": {
+            "zone": 1,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          },
+          "stateAfter": {
+            "zone": 3,
+            "hasIronKey": false,
+            "hasRelic": false,
+            "leverOn": false
+          }
+        }
+      ],
+      "violatedMilestoneId": "altar_relic_required"
+    }
+  ],
+  "totalSolveMs": 318.05,
+  "scopeSummary": "3-Check BMC Repair Gate (K=10): REJECTED"
+}

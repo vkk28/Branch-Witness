@@ -1,0 +1,30 @@
+{
+  "id": "cryptlock-room1-patched",
+  "name": "Room 1 — Verified Kiro Repair (Return Grate Added)",
+  "subtitle": "PROVEN_SAFE_SCOPED (All 3 Z3 Checks Pass: UNSAT / SAT / UNSAT)",
+  "description": "Kiro's flow-patcher carved a northern return arch connecting East Alcove back to West Courtyard while keeping Exit Gate, Courtyard Lever, Iron Key, and Altar Relic 100% enforced.",
+  "width": 9,
+  "height": 7,
+  "tiles": [
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall",
+    "wall","lever","floor","floor","floor","relic","floor","floor","wall",
+    "wall","floor","floor","floor","wall","floor","floor","floor","wall",
+    "wall","floor","start","floor","bone_gate_east","floor","floor","iron_key","wall",
+    "wall","floor","floor","floor","wall","wall","wall","exit_gate","wall",
+    "wall","floor","floor","floor","wall","floor","floor","exit","wall",
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall"
+  ],
+  "exitGateRequires": {
+    "ironKey": true,
+    "lever": true,
+    "relic": true
+  },
+  "requiredMilestones": [
+    {
+      "id": "altar_relic_required",
+      "label": "Altar Relic must be collected before reaching Exit",
+      "varName": "hasRelic"
+    }
+  ],
+  "horizon": 10
+}

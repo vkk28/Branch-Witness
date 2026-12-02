@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "rxeval: an ODK/OpenRosa XForms evaluation engine measured against JavaRosa and Enketo"
+type: software
+authors:
+  - family-names: "Leite"
+    given-names: "André"
+    email: "leite@de.ufpe.br"
+    orcid: "https://orcid.org/0000-0002-4718-9766"
+doi: "10.5281/zenodo.21940201"
+repository-code: "https://github.com/milkway/rxeval"
+url: "https://milkway.github.io/rxeval/"
+license: BSD-2-Clause
+keywords:
+  - XForm
+  - XPath
+  - ODK
+  - OpenRosa
+  - survey
+  - JavaRosa
+  - Enketo
+abstract: >-
+  rxeval evaluates the logic inside an ODK/OpenRosa XForm — relevant,
+  constraint, required and calculate — as XPath 1.0 with the OpenRosa
+  extensions, with no dependencies, on a server, in a browser through
+  WebAssembly, in Python and in R. The ODK ecosystem has two evaluation engines,
+  JavaRosa inside ODK Collect and Enketo's openrosa-xpath-evaluator inside
+  web forms, and neither is a superset of the other. Every rule in rxeval
+  was decided by putting the same expression to both and reading the two
+  answers: of 126 expressions in the corpus the two references agree on 99
+  and disagree with each other on 26, each recorded with the side rxeval
+  follows and why. The same reading drives a portability check that reports,
+  before collection begins, which of a form's rules will behave differently
+  on a tablet and in a browser.
+references:
+  - type: software
+    title: "JavaRosa"
+    authors:
+      - name: "The JavaRosa contributors (ODK)"
+    version: "5.1.0"
+    repository-code: "https://github.com/getodk/javarosa"
+    notes: "Reference engine (ODK Collect, KoboCollect) used as an oracle: the answers in tests/oracle/javarosa-expected.json come from it."
+  - type: software
+    title: "openrosa-xpath-evaluator"
+    authors:
+      - name: "The Enketo contributors"
+    repository-code: "https://github.com/enketo/openrosa-xpath-evaluator"
+    notes: "Reference engine (Enketo web forms) used as an oracle: the answers in tests/oracle/expected.json come from it."

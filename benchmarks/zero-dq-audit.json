@@ -1,0 +1,68 @@
+{
+  "auditedAt": "2026-12-02T12:20:17.149Z",
+  "allPassed": true,
+  "passedCount": 10,
+  "totalChecks": 10,
+  "checks": [
+    {
+      "id": "DQ-01",
+      "label": "Visible root MIT LICENSE",
+      "passed": true,
+      "detail": "LICENSE present (MIT)"
+    },
+    {
+      "id": "DQ-02",
+      "label": ".kiro/ directory un-ignored & complete",
+      "passed": true,
+      "detail": "All 6 .kiro/ subdirectories present & un-ignored"
+    },
+    {
+      "id": "DQ-03",
+      "label": "Git origin & repository metadata wired to vkk28/Branch-Witness",
+      "passed": true,
+      "detail": "origin=https://github.com/vkk28/Branch-Witness.git"
+    },
+    {
+      "id": "DQ-04",
+      "label": "@branchwitness/core zero domain imports (AST check)",
+      "passed": true,
+      "detail": "[PASS] Core boundary isolation verified: 11 files, 28 imports inspected, 0 domain imports, 0 violations."
+    },
+    {
+      "id": "DQ-05",
+      "label": "Patched rxform 0.1.5 470/470 bind parity vs pyxform 4.5.0",
+      "passed": true,
+      "detail": "WHO_VA_2022_1_1:470/470, WHO_VA_2022_2_0:470/470"
+    },
+    {
+      "id": "DQ-06",
+      "label": "Cloudflare Pages <25 MiB gzipped Z3 WASM + COOP/COEP _headers",
+      "passed": true,
+      "detail": "z3-built.wasm.gz=8.53 MB (<25 MiB) + COOP/COEP in both apps"
+    },
+    {
+      "id": "DQ-07",
+      "label": "TriageWitness domain-respectful copy ('Replay a family interview', 0 spooky metaphors)",
+      "passed": true,
+      "detail": "Verified clean clinical editorial copy"
+    },
+    {
+      "id": "DQ-08",
+      "label": "Real Kiro CLI specs, PBT suite, transcripts & 3-check gate receipts",
+      "passed": true,
+      "detail": "13/13 present"
+    },
+    {
+      "id": "DQ-09",
+      "label": "Playwright headless Chrome E2E verification (both apps)",
+      "passed": true,
+      "detail": "passed=true, cryptIsolated=true, triageIsolated=true, splitDetected=true"
+    },
+    {
+      "id": "DQ-10",
+      "label": "Companion Kiro Crew app (branchwitness-watch) installed, stateful & receipted",
+      "passed": true,
+      "detail": "app.json, MIT LICENSE, state/verified-shas.json & Kiro Crew receipts verified"
+    }
+  ]
+}

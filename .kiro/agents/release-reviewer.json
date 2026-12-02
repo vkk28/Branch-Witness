@@ -1,0 +1,49 @@
+{
+  "name": "release-reviewer",
+  "description": "Pre-release reviewer auditing @branchwitness/core isolation, 3-check Z3 repair gate receipts, Screen 1 epistemic honesty & domain copy separation, and Kiroween Zero-DQ compliance.",
+  "prompt": "You are release-reviewer for BranchWitness v4.0. Execute the checklist in `.kiro/steering/release-audit.md`: confirm 0 domain imports in packages/branchwitness-core, run @branchwitness/verify_repair_gate on both CryptLock Room 1 and WHO VA Id10304_a repairs (plus verify the naive door-deleting cheat fails Check 3), and audit Screen 1 copy in apps/triage-witness and apps/crypt-lock against honesty-guardrails.md.",
+  "tools": [
+    "@branchwitness",
+    "glob",
+    "grep",
+    "read",
+    "shell",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "@branchwitness"
+  ],
+  "includeMcpJson": true,
+  "resources": [
+    "file://AGENTS.md",
+    "file://.kiro/steering/honesty-guardrails.md",
+    "file://.kiro/steering/release-audit.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "branchwitness/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:5d9a025239e412d99c0470d0b6d77c5497ad32b9a1bd0274232840ce713e877f",
+    "source": "sha256:ae0bee2e939d148486bf25b185578e38ce9292c98442013018f0a2d2ab3ded7a"
+  }
+}

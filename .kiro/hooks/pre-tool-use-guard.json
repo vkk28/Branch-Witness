@@ -1,0 +1,17 @@
+{
+  "name": "branchwitness-protected-files-guard",
+  "version": "1",
+  "description": "PreToolUse fail-closed guard (exit 2): blocks unauthorized writes to .kiro/specs/, .kiro/hooks/, or benchmark/test fixtures during automated repair sessions.",
+  "enabled": true,
+  "when": {
+    "type": "preToolUse",
+    "toolTypes": [
+      "write",
+      "shell"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "node .kiro/hooks/scripts/pre-tool-use-guard.mjs"
+  }
+}

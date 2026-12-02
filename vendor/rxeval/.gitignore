@@ -1,0 +1,17 @@
+# `target/` and not `/target`: the Rust output appears under python/ and
+# r-package/ too, and the anchored form let 600 build artefacts into a
+# public repository before anyone looked.
+# Lockfiles are committed: on 2026-10-17 the zip crate un-yanked 2.6.1
+# (yanked since 2025-05 for a breaking change) and every fresh resolve of
+# calamine ^0.26 started failing to compile. CI builds --locked.
+target/
+node_modules/
+# Claude Code's project notes stay local
+CLAUDE.md
+# fetched with Maven for the JavaRosa side of the oracle; never committed
+lib/
+.DS_Store
+# Built by r-package/tools/vendor.sh before an R CMD build; a product of
+# Cargo.lock, not a source.
+r-package/src/rust/vendor.tar.xz
+r-package/src/rust/vendor/

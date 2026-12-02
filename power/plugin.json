@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0",
+  "name": "branchwitness-power",
+  "displayName": "BranchWitness Z3 Formal Verification Power",
+  "version": "4.0.0",
+  "description": "Agent Plugins 1.0 Kiro Power exposing client-side Z3 SMT deadlock detection, blind differential discovery, deletion-minimal MUS extraction, and the 3-Check Non-Vacuous Repair Gate.",
+  "author": "Varun Kashyap",
+  "license": "MIT",
+  "repository": "https://github.com/vkk28/Branch-Witness",
+  "homepage": "https://github.com/vkk28/Branch-Witness",
+  "keywords": [
+    "z3",
+    "formal-verification",
+    "smt",
+    "mus",
+    "xlsform",
+    "soft-lock",
+    "kiroween"
+  ],
+  "mcp": "./mcp.json",
+  "skills": [
+    "./skills/exorcise-deadlock/SKILL.md",
+    "./skills/author-adapter/SKILL.md"
+  ]
+}

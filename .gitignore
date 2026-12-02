@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Rust / Cargo build caches (keep compiled wasm-pkg artifacts we commit or track)
+vendor/*/target/
+
+# Python virtual environment for parity verification
+.venv/
+__pycache__/
+*.pyc
+
+# Logs & OS files
+*.log
+.DS_Store
+.env
+.env.local
+
+# Playwright test artifacts
+playwright-report/
+test-results/
+
+# IMPORTANT (Kiroween 2026 Compliance):
+# .kiro/ MUST NEVER be ignored. All specs, steering, skills, hooks, agents,
+# and settings under .kiro/ are tracked in Git.
+!.kiro/
+!.kiro/**

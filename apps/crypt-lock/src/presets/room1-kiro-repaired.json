@@ -1,0 +1,30 @@
+{
+  "id": "cryptlock-room1-kiro-repaired",
+  "name": "Room 1 — Verified Kiro Repair (Return Arch Added)",
+  "subtitle": "Surgical repair: one return arch from East Alcove to West Courtyard",
+  "description": "flow-patcher opened a single northern return arch at (4,1) connecting the East Alcove back to the West Courtyard. The Courtyard Lever, Iron Key, Altar Relic, Exit Gate and its requirements are unchanged.",
+  "width": 9,
+  "height": 7,
+  "tiles": [
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall",
+    "wall","lever","floor","floor","floor","relic","floor","floor","wall",
+    "wall","floor","floor","floor","wall","floor","floor","floor","wall",
+    "wall","floor","start","floor","bone_gate_east","floor","floor","iron_key","wall",
+    "wall","floor","floor","floor","wall","wall","wall","exit_gate","wall",
+    "wall","floor","floor","floor","wall","floor","floor","exit","wall",
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall"
+  ],
+  "exitGateRequires": {
+    "ironKey": true,
+    "lever": true,
+    "relic": true
+  },
+  "requiredMilestones": [
+    {
+      "id": "altar_relic_required",
+      "label": "Altar Relic must be collected before reaching Exit",
+      "varName": "hasRelic"
+    }
+  ],
+  "horizon": 10
+}

@@ -1,0 +1,16 @@
+{
+  "name": "branchwitness-core-boundary-guard",
+  "version": "1",
+  "description": "PostFileSave AST boundary check: fails immediately if packages/branchwitness-core imports any domain module or leaks domain vocabulary.",
+  "enabled": true,
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "packages/branchwitness-core/src/**/*.ts"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "node scripts/check-core-boundaries.mjs"
+  }
+}
