@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { compileCalculatedBinds } from "./xform-calculate.js";
 import {
   computeQuotientPartition,
   E,
@@ -610,6 +611,42 @@ export function compileXFormXml(xml: string, formId = "xform"): StateWorkflowIR 
     if (b.relevant) parsedRel.set(b.nodeset, parseRel(b.relevant, b.nodeset));
   }
 
+  const isNumericInput = (id: string) => numVars.has(id) && !strVals.has(id);
+  const inputEnumDomain = (id: string): string[] => {
+    const ds = new Set(strVals.get(id) ?? ["", "yes", "no"]);
+    ds.add("");
+    if (!ds.has("no") && !ds.has("other")) ds.add("other");
+    return ["", ...[...ds].filter((x) => x !== "").sort()];
+  };
+  const declareInput = (id: string): IRVar =>
+    isNumericInput(id)
+      ? { name: id, type: "int", min: 0, max: 120, initial: 0, role: "input" }
+      : { name: id, type: "enum", domain: inputEnumDomain(id), initial: "", role: "input" };
+
+  // Calculated nodes become derived variables tied to their `calculate` expression.
+  const calc = compileCalculatedBinds(
+    binds
+      .filter((b) => b.calculate && b.type !== "group")
+      .map((b) => {
+        const id = varIdByNodeset.get(b.nodeset)!;
+        return { id, nodeset: b.nodeset, calculate: b.calculate!, relVar: `rel__${id}` };
+      }),
+    {
+      parseCondition: (text, ns) => parseRel(text, ns),
+      resolvePath: (ns) => {
+        const ex = varIdByNodeset.get(ns);
+        if (ex) return ex;
+        const sn = ns.split("/").filter(Boolean).pop() ?? ns;
+        varIdByNodeset.set(ns, sn);
+        return sn;
+      },
+      numericVars: numVars,
+      stringValues: strVals,
+      inputEnumDomain,
+      isNumericInput,
+    }
+  );
+
   const splitAnd = (e: Expr): Expr[] => (e.op === "and" ? e.args.flatMap(splitAnd) : [e]);
   const fmt = (e: Expr): string => {
     if (e.op === "var") return e.name;
@@ -638,14 +675,7 @@ export function compileXFormXml(xml: string, formId = "xform"): StateWorkflowIR 
     ensureVar({ name: relVar, type: "bool", role: "outcome" });
 
     if (b.type !== "group") {
-      if (numVars.has(id) && !strVals.has(id)) {
-        ensureVar({ name: id, type: "int", min: 0, max: 120, initial: 0, role: "input" });
-      } else {
-        const ds = strVals.get(id) ?? new Set(["", "yes", "no"]);
-        ds.add("");
-        if (!ds.has("no") && !ds.has("other")) ds.add("other");
-        ensureVar({ name: id, type: "enum", domain: ["", ...[...ds].filter((x) => x !== "").sort()], initial: "", role: "input" });
-      }
+      ensureVar(calc.derivedVars.get(id) ?? declareInput(id));
     }
 
     const parts = b.nodeset.split("/").filter(Boolean);
@@ -696,16 +726,10 @@ export function compileXFormXml(xml: string, formId = "xform"): StateWorkflowIR 
   }
 
   for (const [, id] of varIdByNodeset.entries()) {
-    if (!declared.has(id)) {
-      if (numVars.has(id) && !strVals.has(id)) ensureVar({ name: id, type: "int", min: 0, max: 120, initial: 0, role: "input" });
-      else {
-        const ds = strVals.get(id) ?? new Set(["", "yes", "no"]);
-        ds.add("");
-        if (!ds.has("no") && !ds.has("other")) ds.add("other");
-        ensureVar({ name: id, type: "enum", domain: ["", ...[...ds].filter((x) => x !== "").sort()], initial: "", role: "input" });
-      }
-    }
+    if (!declared.has(id)) ensureVar(calc.derivedVars.get(id) ?? declareInput(id));
   }
+  for (const v of calc.auxVars) ensureVar(v);
+  clauses.push(...calc.clauses);
 
   return { id: formId, mode: "dag", vars, clauses, outcomes, unmodeled: [] };
 }

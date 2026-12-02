@@ -1,18 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  CheckCircle2,
-  Flame,
-  Ghost,
-  Hammer,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Terminal,
-  Volume2,
-  VolumeX,
-  X,
-} from "lucide-react";
+import { CheckCircle2, Ghost, Pencil, RotateCcw, ShieldAlert, Terminal, Volume2, VolumeX, X } from "lucide-react";
 import {
   Z3WorkerClient,
   type BmcDeadlockResult,
@@ -31,16 +18,24 @@ import type { CryptEngineState, DungeonRoomSpec, GridCoord, TileKind } from "./a
 import { cryptAudio } from "./audio/sfx";
 import { DungeonCanvas, parseCoord } from "./components/DungeonCanvas";
 
+/** Swatch colours match the floor-plan symbols drawn by DungeonCanvas. */
 const PALETTE_TILES: Array<{ kind: TileKind; label: string; color: string }> = [
-  { kind: "floor", label: "Stone Floor", color: "#334155" },
-  { kind: "wall", label: "Crypt Wall", color: "#64748b" },
-  { kind: "bone_gate_east", label: "1-Way Bone Gate", color: "#ef4444" },
-  { kind: "crumbling_bridge", label: "Crumbling Bridge", color: "#b45309" },
-  { kind: "lever", label: "Courtyard Lever", color: "#f59e0b" },
-  { kind: "iron_key", label: "Iron Key", color: "#94a3b8" },
-  { kind: "relic", label: "Altar Relic", color: "#fbbf24" },
-  { kind: "exit_gate", label: "Exit Gate", color: "#cbd5e1" },
+  { kind: "floor", label: "Stone Floor", color: "#ffffff" },
+  { kind: "wall", label: "Crypt Wall", color: "#eceae4" },
+  { kind: "bone_gate_east", label: "1-Way Bone Gate", color: "#b42318" },
+  { kind: "crumbling_bridge", label: "Crumbling Bridge", color: "#8a5a2b" },
+  { kind: "lever", label: "Courtyard Lever", color: "#b4580a" },
+  { kind: "iron_key", label: "Iron Key", color: "#4f5868" },
+  { kind: "relic", label: "Altar Relic", color: "#e3b13c" },
+  { kind: "exit_gate", label: "Exit Gate", color: "#c9ccd3" },
 ];
+
+/** Ghost Playtester trace colours and their legend text. */
+const TRACE_STYLES = {
+  trap: { color: "#0E7490", label: "Ghost Playtester trace · reaches the soft-lock" },
+  solution: { color: "#1E7A4A", label: "Ghost Playtester trace · honest solution" },
+  cheat: { color: "#B42318", label: "Ghost Playtester trace · bypasses the Altar Relic" },
+} as const;
 
 export const App: React.FC = () => {
   const workerClientRef = useRef<Z3WorkerClient | null>(null);
@@ -78,7 +73,7 @@ export const App: React.FC = () => {
 
   const [ghostPath, setGhostPath] = useState<GridCoord[]>([]);
   const [ghostPlaying, setGhostPlaying] = useState(false);
-  const [ghostColor, setGhostColor] = useState("#22d3ee");
+  const [ghostColor, setGhostColor] = useState<string>(TRACE_STYLES.trap.color);
   const [auditOpen, setAuditOpen] = useState(false);
 
   const compiledMeta = useMemo(() => compileDungeonWithMeta(room), [room]);
@@ -132,35 +127,35 @@ export const App: React.FC = () => {
 
         if (summonGhost) {
           if (res.trapTrace && res.trapTrace.length > 0) {
-            const concrete = CryptLockAdapter.replay(
+            const concrete = await CryptLockAdapter.replay(
               targetRoom,
               CryptLockAdapter.extractInputSteps(res.trapTrace, ir)
             );
-            setGhostColor("#22d3ee");
+            setGhostColor(TRACE_STYLES.trap.color);
             setGhostPath(concrete.allTilePositions);
             setGhostPlaying(true);
             cryptAudio.playSpectralProof(false);
             setStatusLog(
-              `Ghost Playtester reproduced soft-lock trap in ${concrete.allTilePositions.length - 1} moves (${res.solveMs} ms local Z3 solve).`
+              `Ghost Playtester reproduced soft-lock trap in ${concrete.allTilePositions.length - 1} moves (${res.solveMs} ms post-load Z3 solve, BMC K=${ir.horizon}).`
             );
           } else if (res.winningTrace && res.winningTrace.length > 0) {
-            const concrete = CryptLockAdapter.replay(
+            const concrete = await CryptLockAdapter.replay(
               targetRoom,
               CryptLockAdapter.extractInputSteps(res.winningTrace, ir)
             );
-            setGhostColor("#10b981");
+            setGhostColor(TRACE_STYLES.solution.color);
             setGhostPath(concrete.allTilePositions);
             setGhostPlaying(true);
             cryptAudio.playSpectralProof(true);
             setStatusLog(
-              `Verified Sanctum: Ghost Playtester walked honest solution (${concrete.allTilePositions.length - 1} moves); Z3 proved 0 soft-locks in ${res.solveMs} ms.`
+              `Verified Sanctum: Ghost Playtester walked honest solution (${concrete.allTilePositions.length - 1} moves); Scoped Z3 UNSAT proved 0 soft-locks in ${res.solveMs} ms post-load (BMC K=${ir.horizon}).`
             );
           } else {
             setGhostPath([]);
             setGhostPlaying(false);
             cryptAudio.playSpectralProof(false);
             setStatusLog(
-              `Z3 proved Exit UNSAT (${res.solveMs} ms) with a ${res.mus?.clauses.length ?? 0}-clause deletion-minimal MUS.`
+              `Z3 proved Exit UNSAT (${res.solveMs} ms post-load, BMC K=${ir.horizon}) with a ${res.mus?.clauses.length ?? 0}-clause deletion-minimal MUS.`
             );
           }
         }
@@ -279,11 +274,11 @@ export const App: React.FC = () => {
 
       if (!gate.passed && gate.checks[2].witnessTrace) {
         // Animate the Door-Deleting Cheat bypass trace in crimson/cyan!
-        const concrete = CryptLockAdapter.replay(
+        const concrete = await CryptLockAdapter.replay(
           cloned,
           CryptLockAdapter.extractInputSteps(gate.checks[2].witnessTrace, ir)
         );
-        setGhostColor("#ef4444");
+        setGhostColor(TRACE_STYLES.cheat.color);
         setGhostPath(concrete.allTilePositions);
         setGhostPlaying(true);
         cryptAudio.playSpectralProof(false);
@@ -291,16 +286,16 @@ export const App: React.FC = () => {
           `ANTI-CHEAT HOOK FIRED (exit 2): Ghost Playtester sprinted to Exit in ${concrete.allTilePositions.length - 1} moves WITHOUT touching Altar Relic!`
         );
       } else if (gate.passed && gate.checks[1].witnessTrace) {
-        const concrete = CryptLockAdapter.replay(
+        const concrete = await CryptLockAdapter.replay(
           cloned,
           CryptLockAdapter.extractInputSteps(gate.checks[1].witnessTrace, ir)
         );
-        setGhostColor("#10b981");
+        setGhostColor(TRACE_STYLES.solution.color);
         setGhostPath(concrete.allTilePositions);
         setGhostPlaying(true);
         cryptAudio.playSpectralProof(true);
         setStatusLog(
-          `ALL 3 Z3 GATE CHECKS PASSED (UNSAT / SAT / UNSAT): surgical return arch approved & Altar Relic mathematically mandatory!`
+          `ALL 3 Z3 GATE CHECKS PASSED (UNSAT / SAT / UNSAT, BMC K=${ir.horizon}): surgical return arch approved & Altar Relic mathematically mandatory across checked paths!`
         );
       }
     } finally {
@@ -323,371 +318,471 @@ export const App: React.FC = () => {
     setSoundOn(next);
   };
 
-  return (
-    <div className="studio-shell">
-      {/* Top Studio Header */}
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-crest">
-            <Flame size={22} />
-          </div>
-          <div>
-            <h1 className="font-display">CryptLock</h1>
-            <p>
-              2D Haunted Dungeon Soft-Lock Studio · Powered by{" "}
-              <span className="font-mono" style={{ color: "#fbbf24" }}>
-                @branchwitness/core
-              </span>{" "}
-              (Z3 5.4.1 WASM)
-            </p>
-          </div>
-        </div>
+  // Close the audit drawer with Escape
+  useEffect(() => {
+    if (!auditOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAuditOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [auditOpen]);
 
-        <div className="topbar-controls">
-          <span className={`pill font-mono ${isolated ? "pill-emerald" : "pill-crimson"}`} data-testid="isolation-badge">
-            crossOriginIsolated: {String(isolated)}
-          </span>
-          {wasmReady && deadlockResult && (
-            <span className="pill pill-cyan font-mono" data-testid="solve-time-badge">
-              {deadlockResult.solveMs.toFixed(1)} ms local solve (post-load)
-            </span>
-          )}
-          <button className="btn" onClick={toggleSound} title="Toggle WebAudio SFX">
-            {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
-            SFX
-          </button>
-          <button className="btn" onClick={() => setAuditOpen(true)} data-testid="open-audit-btn">
-            <Terminal size={15} />
-            Formal Proof &amp; Engine Audit
-          </button>
+  const isSafe = deadlockResult?.verdict === "PROVEN_SAFE_SCOPED";
+  const verdictTone = !deadlockResult ? "is-pending" : isSafe ? "is-pos" : "is-neg";
+  const verdictTitle = !deadlockResult
+    ? "No result yet"
+    : isSafe
+      ? "Verified across all checked paths"
+      : deadlockResult.verdict === "UNKNOWN_UNMODELED"
+        ? "Outside the modeled scope"
+        : deadlockResult.deadlockKind === "UNREACHABLE_GOAL"
+          ? "Confirmed unreachable Exit (Impossible cycle)"
+          : "Confirmed trap / soft-lock curse";
+  const traceLabel = Object.values(TRACE_STYLES).find((t) => t.color === ghostColor)?.label;
+  const hasMusOnMap = musNodes.some((n) => Boolean(n.coord));
+  const usesBrass = room.tiles.includes("brass_key") || room.tiles.includes("brass_door");
+
+  return (
+    <>
+      <header className="bar">
+        <div className="bar-inner">
+          <div className="brand">
+            <svg className="brand-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="15.5" y="8.5" width="7" height="7" fill="#B4580A" />
+              <rect x="1.5" y="1.5" width="21" height="21" rx="2" fill="none" stroke="#0D0F14" strokeWidth="1.5" />
+              <path d="M8.5 1.5v21M15.5 1.5v21M1.5 8.5h21M1.5 15.5h21" stroke="#0D0F14" strokeWidth="1" opacity="0.35" />
+            </svg>
+            <span className="brand-name">CryptLock</span>
+            <span className="brand-sub">2D haunted dungeon soft-lock studio</span>
+          </div>
+
+          <div className="bar-tools">
+            <dl className="runtime">
+              <div>
+                <dt>Z3 5.4.1 WASM</dt>
+                {wasmReady && deadlockResult ? (
+                  <dd data-testid="solve-time-badge">
+                    <span className="dot is-pos" />
+                    {deadlockResult.solveMs.toFixed(1)} ms local solve (post-load)
+                  </dd>
+                ) : (
+                  <dd>
+                    <span className={`dot ${wasmReady ? "is-pos" : "is-pending"}`} />
+                    {wasmReady ? "ready" : `loading ${wasmProgress.percent}%`}
+                  </dd>
+                )}
+              </div>
+              <div>
+                <dt>Isolation</dt>
+                <dd data-testid="isolation-badge">
+                  <span className={`dot ${isolated ? "is-pos" : "is-neg"}`} />
+                  crossOriginIsolated: {String(isolated)}
+                </dd>
+              </div>
+            </dl>
+            <button
+              className="btn btn-quiet btn-icon"
+              onClick={toggleSound}
+              title={soundOn ? "Mute WebAudio SFX" : "Unmute WebAudio SFX"}
+              aria-label={soundOn ? "Mute sound effects" : "Unmute sound effects"}
+            >
+              {soundOn ? <Volume2 size={16} strokeWidth={1.75} /> : <VolumeX size={16} strokeWidth={1.75} />}
+            </button>
+            <button className="btn" onClick={() => setAuditOpen(true)} data-testid="open-audit-btn">
+              <Terminal size={14} strokeWidth={1.75} />
+              Formal Proof &amp; Engine Audit
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Honest Cold-Load Progress Bar */}
+      {/* Honest cold-load progress: one-time solver download & decompression */}
       {!wasmReady && (
-        <div className="wasm-banner" data-testid="wasm-loading-banner">
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem" }}>
-            <span>
-              <strong>One-Time Cold WASM Load (8.53 MB z3-built.wasm.gz):</strong> {wasmProgress.message}
-            </span>
-            <span className="font-mono">{wasmProgress.percent}%</span>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${wasmProgress.percent}%` }} />
+        <div className="loadline" data-testid="wasm-loading-banner" role="status">
+          <div className="loadline-inner">
+            <div className="loadline-text">
+              <span>
+                <strong>One-Time Cold WASM Load (8.53 MiB (8.94 MB) z3-built.wasm.gz):</strong> {wasmProgress.message}
+              </span>
+              <span className="mono">{wasmProgress.percent}%</span>
+            </div>
+            <div
+              className="progress-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={wasmProgress.percent}
+            >
+              <div className="progress-fill" style={{ width: `${wasmProgress.percent}%` }} />
+            </div>
           </div>
         </div>
       )}
 
-      {/* Curated Room Presets */}
-      <div className="preset-bar">
-        {CRYPTLOCK_PRESETS.map((preset) => (
+      <div className="studio">
+        <div className="toolbar">
+          <div className="segmented" role="group" aria-label="Room presets">
+            {CRYPTLOCK_PRESETS.map((preset) => {
+              const [roomIdx, ...rest] = preset.name.split(" — ");
+              return (
+                <button
+                  key={preset.id}
+                  className="segment"
+                  aria-pressed={activePresetId === preset.id}
+                  onClick={() => loadRoom(preset, "broken")}
+                  data-testid={`preset-${preset.id}`}
+                >
+                  <span className="segment-idx">{roomIdx}</span>
+                  {rest.join(" — ") || preset.name}
+                </button>
+              );
+            })}
+          </div>
           <button
-            key={preset.id}
-            className={`btn ${activePresetId === preset.id ? "btn-active" : ""}`}
-            onClick={() => loadRoom(preset, "broken")}
-            data-testid={`preset-${preset.id}`}
+            className="btn"
+            aria-pressed={editMode}
+            onClick={() => setEditMode((v) => !v)}
+            data-testid="toggle-editor-btn"
           >
-            {preset.name}
+            <Pencil size={14} strokeWidth={1.75} />
+            {editMode ? "Editing tiles · click the map" : "Live Tile Editor"}
           </button>
-        ))}
-        <button
-          className={`btn ${editMode ? "btn-primary" : ""}`}
-          onClick={() => setEditMode((v) => !v)}
-          data-testid="toggle-editor-btn"
-        >
-          <Hammer size={15} />
-          {editMode ? "Editing Tiles (Click Canvas)" : "Live Tile Editor (Try Breaking Z3)"}
-        </button>
-      </div>
+        </div>
 
-      {/* Main Split Stage */}
-      <div className="main-grid">
-        {/* Left: 60 fps Torchlit 2D Canvas + Controls */}
-        <section className="panel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, gap: 10, flexWrap: "wrap" }}>
-            <div>
-              <h2 className="font-display" style={{ margin: 0, fontSize: "1.08rem", color: "#fef3c7" }}>
-                {room.name}
-              </h2>
-              <p style={{ margin: "3px 0 0", fontSize: "0.8rem", color: "#9aa3b5" }}>{room.description}</p>
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                className="btn btn-cyan"
-                disabled={!wasmReady || solving}
-                onClick={() => void runDeadlockProof(room, true)}
-                data-testid="exorcise-btn"
-              >
-                <Ghost size={15} />
-                {solving ? "Solving in Z3..." : "Exorcise Soft-Lock"}
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setPlayerState(createInitialEngineState(room));
-                  setStatusLog("Adventurer returned to Start.");
-                }}
-              >
-                <RotateCcw size={15} />
-                Reset
-              </button>
-            </div>
-          </div>
-
-          <div className="canvas-frame">
-            <DungeonCanvas
-              room={room}
-              playerState={playerState}
-              ghostPath={ghostPath}
-              ghostPlaying={ghostPlaying}
-              ghostColor={ghostColor}
-              musNodes={musNodes}
-              editMode={editMode}
-              onTileClick={handleTileEdit}
-            />
-          </div>
-
-          {/* Inventory & Keyboard HUD */}
-          <div className="hud-row">
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <span className={`pill font-mono ${playerState.leverOn ? "pill-emerald" : ""}`}>
-                Lever: {playerState.leverOn ? "ACTIVE" : "OFF"}
-              </span>
-              <span className={`pill font-mono ${playerState.hasIronKey ? "pill-amber" : ""}`}>
-                Iron Key: {playerState.hasIronKey ? "HELD" : "—"}
-              </span>
-              <span className={`pill font-mono ${playerState.hasRelic ? "pill-amber" : ""}`}>
-                Altar Relic: {playerState.hasRelic ? "CLAIMED" : "—"}
-              </span>
-              <span className="pill font-mono">Moves: {playerState.moveCount}</span>
-            </div>
-            <span style={{ color: "#9aa3b5", fontSize: "0.75rem" }}>
-              Controls: <strong>WASD / Arrows</strong> · <strong>R</strong> Reset
-            </span>
-          </div>
-
-          <div
-            style={{
-              marginTop: 10,
-              padding: "9px 12px",
-              borderRadius: 9,
-              background: "rgba(34, 211, 238, 0.08)",
-              border: "1px solid rgba(34, 211, 238, 0.25)",
-              fontSize: "0.8rem",
-              color: "#cffafe",
-            }}
-            data-testid="status-log"
-          >
-            {statusLog}
-          </div>
-
-          {/* Live 6-Tile Palette */}
-          {editMode && (
-            <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: "0.78rem", color: "#fde68a", fontWeight: 600 }}>
-                Click any interior tile above to drop a primitive (Z3 re-proves in &lt;40 ms):
+        <div className="workspace">
+          {/* Map viewport */}
+          <section className="pane">
+            <div className="pane-head">
+              <div>
+                <h1 className="pane-title">{room.name}</h1>
+                <p className="pane-desc">{room.description}</p>
               </div>
-              <div className="palette-grid">
-                {PALETTE_TILES.map((item) => (
-                  <button
-                    key={item.kind}
-                    className={`tile-btn ${selectedBrush === item.kind ? "selected" : ""}`}
-                    onClick={() => setSelectedBrush(item.kind)}
-                  >
-                    <span className="tile-swatch" style={{ background: item.color }} />
-                    {item.label}
-                  </button>
-                ))}
+              <div className="pane-actions">
+                <button
+                  className="btn btn-primary"
+                  disabled={!wasmReady || solving}
+                  onClick={() => void runDeadlockProof(room, true)}
+                  data-testid="exorcise-btn"
+                >
+                  <Ghost size={14} strokeWidth={1.75} />
+                  {solving ? "Solving in Z3..." : "Exorcise Soft-Lock"}
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setPlayerState(createInitialEngineState(room));
+                    setStatusLog("Adventurer returned to Start.");
+                  }}
+                >
+                  <RotateCcw size={14} strokeWidth={1.75} />
+                  Reset
+                </button>
               </div>
             </div>
-          )}
-        </section>
 
-        {/* Right: Screen 1 Verdict + 3-Rune MUS Lock + Non-Vacuous Anti-Cheat Gate */}
-        <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {/* Verdict Card */}
-          <div
-            className={`verdict-card ${
-              deadlockResult?.verdict === "PROVEN_SAFE_SCOPED" ? "verdict-safe" : "verdict-deadlock"
-            }`}
-            data-testid="verdict-card"
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span
-                className={`pill font-mono ${
-                  deadlockResult?.verdict === "PROVEN_SAFE_SCOPED" ? "pill-emerald" : "pill-crimson"
-                }`}
-              >
-                {deadlockResult?.verdict === "PROVEN_SAFE_SCOPED"
-                  ? "Scoped Z3 UNSAT"
-                  : deadlockResult?.verdict ?? "SOLVING..."}
-              </span>
-              {deadlockResult && (
-                <span className="font-mono" style={{ fontSize: "0.75rem", color: "#cbd5e1" }}>
-                  BMC K={deadlockResult.horizon} · {compiledMeta.meta.zones.size} Quotient Zones
-                </span>
-              )}
+            <div className="viewport">
+              <DungeonCanvas
+                room={room}
+                playerState={playerState}
+                ghostPath={ghostPath}
+                ghostPlaying={ghostPlaying}
+                ghostColor={ghostColor}
+                musNodes={musNodes}
+                editMode={editMode}
+                onTileClick={handleTileEdit}
+              />
             </div>
 
-            <h3 style={{ margin: "10px 0 4px", fontSize: "1.02rem", color: "#ffffff" }}>
-              {deadlockResult?.verdict === "PROVEN_SAFE_SCOPED"
-                ? "Verified across all checked paths"
-                : deadlockResult?.deadlockKind === "UNREACHABLE_GOAL"
-                  ? "Confirmed unreachable Exit (Impossible cycle)"
-                  : "Confirmed trap / soft-lock curse"}
-            </h3>
-            <p style={{ margin: 0, fontSize: "0.8rem", color: "#cbd5e1" }}>
-              {deadlockResult?.scopeSummary ?? "Waiting for Z3 5.4.1 WebAssembly worker..."}
-            </p>
-          </div>
-
-          {/* 3-Rune MUS Lock Card */}
-          {deadlockResult?.mus && deadlockResult.mus.clauses.length > 0 && (
-            <div className="mus-card" data-testid="mus-card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong style={{ color: "#fde68a", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: 6 }}>
-                  <Sparkles size={15} />
-                  {deadlockResult.mus.clauses.length}-Rune Contradiction Lock (Deletion-Minimal MUS)
-                </strong>
-                <span className="font-mono" style={{ fontSize: "0.73rem", color: "#fcd34d" }}>
-                  {deadlockResult.mus.solveMs} ms
-                </span>
-              </div>
-              {deadlockResult.mus.clauses.map((clause, i) => (
-                <div key={clause.id} className="mus-rune">
-                  <span className="rune-num">{i + 1}</span>
-                  <div>
-                    <div style={{ color: "#fff7ed", fontWeight: 500 }}>{clause.label}</div>
-                    <div className="font-mono" style={{ fontSize: "0.7rem", color: "#9aa3b5" }}>
-                      clauseId: {clause.id} {clause.sourceRef ? `· tile (${clause.sourceRef})` : ""}
-                    </div>
-                  </div>
-                </div>
-              ))}
-              <p style={{ margin: "9px 0 0", fontSize: "0.75rem", color: "#fcd34d" }}>
-                Dropping any single rune from this minimal core immediately restores a valid path to Exit.
-              </p>
-            </div>
-          )}
-
-          {/* Showstopper Demo: Catching the AI's Door-Deleting Cheat vs Verified Kiro Repair */}
-          <div className="gate-card" data-testid="anti-cheat-showcase">
-            <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 6 }}>
-              <ShieldCheck size={17} color="#22d3ee" />
-              <strong style={{ fontSize: "0.92rem", color: "#ecfeff" }}>
-                Kiro AgentStop 3-Check Anti-Cheat Gate
-              </strong>
-            </div>
-            <p style={{ margin: "0 0 10px", fontSize: "0.78rem", color: "#9aa3b5" }}>
-              Spec obligation: <em>Zero soft-locks</em> AND <em>Altar Relic mandatory before Exit</em>. Compare an
-              unconstrained AI cheat against Kiro&apos;s <span className="font-mono">flow-patcher</span> repair:
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <button
-                className={`btn btn-crimson ${gateVariant === "cheat" ? "btn-active" : ""}`}
-                disabled={!wasmReady || solving}
-                onClick={() => void runAntiCheatGateShowcase("cheat")}
-                data-testid="test-cheat-btn"
-              >
-                <ShieldAlert size={15} />
-                Test Door-Deleting Cheat
-              </button>
-              <button
-                className={`btn btn-emerald ${gateVariant === "patched" ? "btn-active" : ""}`}
-                disabled={!wasmReady || solving}
-                onClick={() => void runAntiCheatGateShowcase("patched")}
-                data-testid="test-patched-btn"
-              >
-                <CheckCircle2 size={15} />
-                Test Kiro Surgical Patch
-              </button>
-            </div>
-
-            {gateResult && (
-              <div style={{ marginTop: 10 }} data-testid="gate-result-box">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <span
-                    className={`pill font-mono ${gateResult.passed ? "pill-emerald" : "pill-crimson"}`}
-                    data-testid="gate-verdict-pill"
-                  >
-                    {gateResult.passed
-                      ? "GATE PASSED (exit 0) · ALL 3 CHECKS"
-                      : "GATE REJECTED (exit 2) · AI CHEAT CAUGHT"}
+            {(hasMusOnMap || (ghostPath.length > 0 && traceLabel)) && (
+              <div className="legend">
+                {hasMusOnMap && (
+                  <span className="legend-item">
+                    <span className="legend-rune">1</span>
+                    MUS rune, numbered as in the inspector
                   </span>
-                  <span className="font-mono" style={{ fontSize: "0.74rem", color: "#9aa3b5" }}>
-                    {gateResult.totalSolveMs} ms
+                )}
+                {ghostPath.length > 0 && traceLabel && (
+                  <span className="legend-item">
+                    <span className="legend-line" style={{ color: ghostColor }} />
+                    {traceLabel}
                   </span>
-                </div>
-
-                {gateResult.checks.map((chk) => (
-                  <div key={chk.checkNumber} className="gate-check-row">
-                    <div>
-                      <div style={{ fontWeight: 600, color: chk.passed ? "#d1fae5" : "#fecaca" }}>
-                        Check {chk.checkNumber}: {chk.name}
-                      </div>
-                      <div style={{ color: "#9aa3b5", fontSize: "0.74rem", marginTop: 2 }}>{chk.detail}</div>
-                    </div>
-                    <span className={`pill font-mono ${chk.passed ? "pill-emerald" : "pill-crimson"}`}>
-                      {chk.passed ? "PASS" : "FAIL"} ({chk.actual})
-                    </span>
-                  </div>
-                ))}
+                )}
               </div>
             )}
-          </div>
-        </aside>
+
+            <div className="pane-foot">
+              <dl className="readouts">
+                <div>
+                  <dt>Lever</dt>
+                  <dd>
+                    <span className={`dot ${playerState.leverOn ? "is-pos" : ""}`} />
+                    {playerState.leverOn ? "ACTIVE" : "OFF"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Iron Key</dt>
+                  <dd>
+                    <span className={`dot ${playerState.hasIronKey ? "is-amber" : ""}`} />
+                    {playerState.hasIronKey ? "HELD" : "—"}
+                  </dd>
+                </div>
+                {usesBrass && (
+                  <div>
+                    <dt>Brass Key</dt>
+                    <dd>
+                      <span className={`dot ${playerState.hasBrassKey ? "is-amber" : ""}`} />
+                      {playerState.hasBrassKey ? "HELD" : "—"}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Altar Relic</dt>
+                  <dd>
+                    <span className={`dot ${playerState.hasRelic ? "is-amber" : ""}`} />
+                    {playerState.hasRelic ? "CLAIMED" : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Moves</dt>
+                  <dd>{playerState.moveCount}</dd>
+                </div>
+              </dl>
+              <span className="keys">
+                <kbd>W</kbd>
+                <kbd>A</kbd>
+                <kbd>S</kbd>
+                <kbd>D</kbd> or arrows to move · <kbd>R</kbd> reset
+              </span>
+            </div>
+
+            {/* Tile palette */}
+            {editMode && (
+              <div className="palette">
+                <div className="palette-head">
+                  <strong>Tile palette.</strong> Click any interior tile on the map to place the selected primitive;
+                  Z3 re-proves in &lt;40 ms post-load.
+                </div>
+                <div className="palette-grid">
+                  {PALETTE_TILES.map((item) => (
+                    <button
+                      key={item.kind}
+                      className="tile-btn"
+                      aria-pressed={selectedBrush === item.kind}
+                      onClick={() => setSelectedBrush(item.kind)}
+                    >
+                      <span
+                        className={`tile-swatch ${item.kind === "wall" ? "is-wall" : ""}`}
+                        style={{ background: item.color }}
+                      />
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="log">
+              <span className="log-label">LOG</span>
+              <p className="log-text" data-testid="status-log" aria-live="polite">
+                {statusLog}
+              </p>
+            </div>
+          </section>
+
+          {/* Inspector: verdict, minimal core, repair gate */}
+          <aside className="inspector">
+            <section className="insp" data-testid="verdict-card">
+              <div className="insp-head">
+                <span className="insp-label">Verdict</span>
+                {deadlockResult && (
+                  <span className="meta">
+                    BMC K={deadlockResult.horizon} · {compiledMeta.meta.zones.size} Quotient Zones
+                  </span>
+                )}
+              </div>
+              <span className={`verdict ${verdictTone}`}>
+                {isSafe
+                  ? "PROVEN_SAFE_SCOPED · Scoped Z3 UNSAT"
+                  : deadlockResult?.verdict ?? (wasmReady ? "SOLVING..." : "AWAITING SOLVER")}
+              </span>
+              {solving && deadlockResult && <span className="solving"> · re-solving…</span>}
+              <h2 className="insp-title">{verdictTitle}</h2>
+              <p className="insp-text">{deadlockResult?.scopeSummary ?? "Waiting for Z3 5.4.1 WebAssembly worker..."}</p>
+            </section>
+
+            {deadlockResult?.mus && deadlockResult.mus.clauses.length > 0 && (
+              <section className="insp" data-testid="mus-card">
+                <div className="insp-head">
+                  <span className="insp-label">Minimal core</span>
+                  <span className="meta">{deadlockResult.mus.solveMs} ms post-load</span>
+                </div>
+                <h3 className="insp-title">
+                  {deadlockResult.mus.clauses.length}-Rune Contradiction Lock (Deletion-Minimal MUS)
+                </h3>
+                <ol className="runes">
+                  {deadlockResult.mus.clauses.map((clause, i) => (
+                    <li key={clause.id}>
+                      <span className="rune-num">{i + 1}</span>
+                      <div>
+                        <div className="rune-label">{clause.label}</div>
+                        <div className="rune-meta">
+                          clauseId: {clause.id} {clause.sourceRef ? `· tile (${clause.sourceRef})` : ""}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <p className="insp-note">
+                  Dropping any single rune from this minimal core immediately restores a valid path to Exit.
+                </p>
+              </section>
+            )}
+
+            <section className="insp" data-testid="anti-cheat-showcase">
+              <div className="insp-head">
+                <span className="insp-label">Repair gate</span>
+                <span className="meta">UNSAT / SAT / UNSAT</span>
+              </div>
+              <h3 className="insp-title">Kiro AgentStop 3-Check Anti-Cheat Gate</h3>
+              <p className="insp-text">
+                Spec obligation: <em>zero soft-locks</em> and <em>Altar Relic mandatory before Exit</em>. Run the gate
+                on an unconstrained AI cheat, then on Kiro&apos;s <code>flow-patcher</code> repair.
+              </p>
+
+              <div className="gate-actions">
+                <button
+                  className="btn btn-neg"
+                  aria-pressed={gateVariant === "cheat"}
+                  disabled={!wasmReady || solving}
+                  onClick={() => void runAntiCheatGateShowcase("cheat")}
+                  title="Test Door-Deleting Cheat"
+                  data-testid="test-cheat-btn"
+                >
+                  <ShieldAlert size={14} strokeWidth={1.75} />
+                  Door-deleting cheat
+                </button>
+                <button
+                  className="btn btn-pos"
+                  aria-pressed={gateVariant === "patched"}
+                  disabled={!wasmReady || solving}
+                  onClick={() => void runAntiCheatGateShowcase("patched")}
+                  title="Test Kiro Surgical Patch"
+                  data-testid="test-patched-btn"
+                >
+                  <CheckCircle2 size={14} strokeWidth={1.75} />
+                  Kiro surgical patch
+                </button>
+              </div>
+
+              {gateResult && (
+                <div className="gate-result" data-testid="gate-result-box">
+                  <div className="gate-summary">
+                    <span
+                      className={`verdict ${gateResult.passed ? "is-pos" : "is-neg"}`}
+                      data-testid="gate-verdict-pill"
+                    >
+                      {gateResult.passed
+                        ? "GATE PASSED (exit 0) · ALL 3 CHECKS"
+                        : "GATE REJECTED (exit 2) · AI CHEAT CAUGHT"}
+                    </span>
+                    <span className="meta">{gateResult.totalSolveMs} ms post-load</span>
+                  </div>
+                  <ol className="checks">
+                    {gateResult.checks.map((chk) => (
+                      <li key={chk.checkNumber} className={chk.passed ? "is-pos" : "is-neg"}>
+                        <span className="check-num">{chk.checkNumber}</span>
+                        <div>
+                          <div className="check-name">{chk.name}</div>
+                          <div className="check-detail">{chk.detail}</div>
+                        </div>
+                        <span className="check-result">
+                          {chk.passed ? "PASS" : "FAIL"} ({chk.actual})
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </section>
+          </aside>
+        </div>
       </div>
 
-      {/* Layer 2 Slide-Over Audit Drawer */}
+      <footer className="colophon">
+        <p>
+          Built on <code>@branchwitness/core</code> (Z3 5.4.1 WASM), the same skeleton that powers TriageWitness.
+          Timings marked post-load exclude the one-time 8.53 MiB (8.94 MB) solver download. Proofs are bounded:
+          results hold for the checked BMC horizon K shown with each verdict.
+        </p>
+      </footer>
+
+      {/* Audit drawer */}
       {auditOpen && (
         <div className="drawer-backdrop" onClick={() => setAuditOpen(false)}>
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()} data-testid="audit-drawer">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h2 className="font-display" style={{ margin: 0, fontSize: "1.1rem", color: "#fde68a" }}>
-                Formal Proof &amp; Engine Audit
-              </h2>
-              <button className="btn" onClick={() => setAuditOpen(false)}>
-                <X size={15} /> Close
+          <div
+            className="drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Formal Proof & Engine Audit"
+            onClick={(e) => e.stopPropagation()}
+            data-testid="audit-drawer"
+          >
+            <div className="drawer-head">
+              <h2 className="drawer-title">Formal Proof &amp; Engine Audit</h2>
+              <button className="btn btn-quiet" onClick={() => setAuditOpen(false)} autoFocus>
+                <X size={14} strokeWidth={1.75} /> Close
               </button>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
-              <div className="panel" style={{ padding: 10 }}>
-                <div style={{ fontSize: "0.72rem", color: "#9aa3b5" }}>WASM Cold Boot (1x)</div>
-                <div className="font-mono" style={{ fontSize: "0.95rem", color: "#fde68a" }}>
-                  {coldInitMs ? `${coldInitMs} ms` : "loading..."}
+            <div className="drawer-body">
+              <dl className="stats">
+                <div>
+                  <dt>WASM cold boot (one-time)</dt>
+                  <dd>{coldInitMs ? `${coldInitMs} ms` : "loading..."}</dd>
                 </div>
-              </div>
-              <div className="panel" style={{ padding: 10 }}>
-                <div style={{ fontSize: "0.72rem", color: "#9aa3b5" }}>Quotient Compression</div>
-                <div className="font-mono" style={{ fontSize: "0.95rem", color: "#67e8f9" }}>
-                  {room.width * room.height} tiles → {compiledMeta.meta.zones.size} zones
+                <div>
+                  <dt>Quotient compression</dt>
+                  <dd>
+                    {room.width * room.height} tiles → {compiledMeta.meta.zones.size} zones
+                  </dd>
                 </div>
-              </div>
+              </dl>
+
+              <h3 className="drawer-h">Core skeleton boundary</h3>
+              <dl className="kv">
+                <div>
+                  <dt>Core package</dt>
+                  <dd>@branchwitness/core (0 domain imports)</dd>
+                </div>
+                <div>
+                  <dt>Solver engine</dt>
+                  <dd>z3-solver@5.4.1 Web Worker (z3-built.wasm.gz 8.53 MiB (8.94 MB))</dd>
+                </div>
+                <div>
+                  <dt>Cross-origin</dt>
+                  <dd>crossOriginIsolated = {String(isolated)}</dd>
+                </div>
+                <div>
+                  <dt>Mode / horizon</dt>
+                  <dd>BMC K = {compiledMeta.ir.horizon}</dd>
+                </div>
+                <div>
+                  <dt>Variables</dt>
+                  <dd>{compiledMeta.ir.vars.map((v) => `${v.name}:${v.type}`).join(", ")}</dd>
+                </div>
+                <div>
+                  <dt>Transitions</dt>
+                  <dd>{compiledMeta.ir.transitions?.length ?? 0} guarded macro-edges</dd>
+                </div>
+              </dl>
+
+              <h3 className="drawer-h">Latest Z3 proof verdict JSON</h3>
+              <pre className="code">{JSON.stringify({ deadlockResult, gateResult }, null, 2)}</pre>
             </div>
-
-            <h4 style={{ margin: "12px 0 6px", fontSize: "0.84rem", color: "#e2e8f0" }}>
-              Core Skeleton Boundary Proof
-            </h4>
-            <pre className="code-block font-mono">
-{`Core package:   @branchwitness/core (0 domain imports)
-Solver engine:  z3-solver@5.4.1 Web Worker (z3-built.wasm.gz 8.53 MB)
-Cross-Origin:   crossOriginIsolated = ${String(isolated)}
-Mode / Horizon: BMC K = ${compiledMeta.ir.horizon}
-Variables:      ${compiledMeta.ir.vars.map((v) => `${v.name}:${v.type}`).join(", ")}
-Transitions:    ${compiledMeta.ir.transitions?.length ?? 0} guarded macro-edges`}
-            </pre>
-
-            <h4 style={{ margin: "14px 0 6px", fontSize: "0.84rem", color: "#e2e8f0" }}>
-              Latest Z3 Proof Verdict JSON
-            </h4>
-            <pre className="code-block font-mono">
-              {JSON.stringify({ deadlockResult, gateResult }, null, 2)}
-            </pre>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

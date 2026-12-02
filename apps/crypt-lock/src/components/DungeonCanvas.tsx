@@ -19,7 +19,37 @@ interface DungeonCanvasProps {
   onTileClick: (x: number, y: number) => void;
 }
 
-const TILE_SIZE = 68;
+/** CSS pixels per tile. */
+const TILE = 68;
+/** Margin around the map that carries the x / y axis labels used by MUS tile references. */
+const GUTTER = 24;
+
+/** Floor-plan palette (light). Obsidian #0D0F14 is the drawing ink. */
+const C = {
+  paper: "#FAFAF8",
+  floor: "#FFFFFF",
+  grid: "#EBEAE5",
+  axis: "#8A8F9C",
+  wallFill: "#ECEAE4",
+  wallHatch: "#BDB9AF",
+  ink: "#0D0F14",
+  ink2: "#4B5160",
+  amber: "#B4580A",
+  red: "#B42318",
+  redWash: "rgba(180, 35, 24, 0.07)",
+  green: "#1E7A4A",
+  greenWash: "rgba(30, 122, 74, 0.08)",
+  steel: "#4F5868",
+  steelWash: "rgba(79, 88, 104, 0.07)",
+  brass: "#93650F",
+  brassWash: "rgba(147, 101, 15, 0.08)",
+  gold: "#B07A06",
+  goldFill: "#F6E7C1",
+  wood: "#8A5A2B",
+  woodWash: "rgba(138, 90, 43, 0.09)",
+};
+
+const MONO = '"IBM Plex Mono", ui-monospace, SFMono-Regular, monospace';
 
 function parseCoord(ref?: string): GridCoord | undefined {
   if (!ref) return undefined;
@@ -35,13 +65,17 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
   playerState,
   ghostPath,
   ghostPlaying,
-  ghostColor = "#22d3ee",
+  ghostColor = "#0E7490",
   musNodes,
   editMode,
   onTileClick,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ghostStepRef = useRef<number>(0);
+  const hoverRef = useRef<GridCoord | null>(null);
+
+  const cssW = room.width * TILE + GUTTER * 2;
+  const cssH = room.height * TILE + GUTTER * 2;
 
   useEffect(() => {
     ghostStepRef.current = 0;
@@ -67,149 +101,233 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const W = room.width * TILE_SIZE;
-      const H = room.height * TILE_SIZE;
-      if (canvas.width !== W || canvas.height !== H) {
-        canvas.width = W;
-        canvas.height = H;
+      // Crisp rendering on high-density displays
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pxW = Math.round(cssW * dpr);
+      const pxH = Math.round(cssH * dpr);
+      if (canvas.width !== pxW || canvas.height !== pxH) {
+        canvas.width = pxW;
+        canvas.height = pxH;
       }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const pulse = 0.5 + 0.5 * Math.sin(now / 360);
-      const torchFlicker = 0.92 + 0.08 * Math.sin(now / 130) * Math.cos(now / 210);
+      const W = room.width * TILE;
+      const H = room.height * TILE;
+      const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < room.width && y < room.height;
+      const isWall = (x: number, y: number) => inBounds(x, y) && tileAt(room, x, y) === "wall";
 
-      // Background obsidian
-      ctx.fillStyle = "#090b10";
+      // Paper + axis labels (x along the top, y down the left)
+      ctx.fillStyle = C.paper;
+      ctx.fillRect(0, 0, cssW, cssH);
+      ctx.fillStyle = C.axis;
+      ctx.font = `500 10px ${MONO}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let x = 0; x < room.width; x++) ctx.fillText(String(x), GUTTER + x * TILE + TILE / 2, GUTTER / 2);
+      for (let y = 0; y < room.height; y++) ctx.fillText(String(y), GUTTER / 2, GUTTER + y * TILE + TILE / 2);
+
+      ctx.save();
+      ctx.translate(GUTTER, GUTTER);
+
+      // 1. Floor and tile grid
+      ctx.fillStyle = C.floor;
       ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = C.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 1; x < room.width; x++) {
+        ctx.moveTo(x * TILE + 0.5, 0);
+        ctx.lineTo(x * TILE + 0.5, H);
+      }
+      for (let y = 1; y < room.height; y++) {
+        ctx.moveTo(0, y * TILE + 0.5);
+        ctx.lineTo(W, y * TILE + 0.5);
+      }
+      ctx.stroke();
 
-      // 1. Render all dungeon tiles
+      // 2. Walls: continuous section hatching, then a bold contour wherever wall meets floor or outside
+      ctx.save();
+      ctx.beginPath();
+      for (let y = 0; y < room.height; y++) {
+        for (let x = 0; x < room.width; x++) {
+          if (isWall(x, y)) ctx.rect(x * TILE, y * TILE, TILE, TILE);
+        }
+      }
+      ctx.fillStyle = C.wallFill;
+      ctx.fill();
+      ctx.clip();
+      ctx.strokeStyle = C.wallHatch;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let d = -H; d < W; d += 8) {
+        ctx.moveTo(d, H);
+        ctx.lineTo(d + H, 0);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 2;
+      ctx.lineCap = "square";
+      ctx.beginPath();
+      for (let y = 0; y < room.height; y++) {
+        for (let x = 0; x < room.width; x++) {
+          if (!isWall(x, y)) continue;
+          const px = x * TILE;
+          const py = y * TILE;
+          if (!isWall(x, y - 1)) {
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + TILE, py);
+          }
+          if (!isWall(x, y + 1)) {
+            ctx.moveTo(px, py + TILE);
+            ctx.lineTo(px + TILE, py + TILE);
+          }
+          if (!isWall(x - 1, y)) {
+            ctx.moveTo(px, py);
+            ctx.lineTo(px, py + TILE);
+          }
+          if (!isWall(x + 1, y)) {
+            ctx.moveTo(px + TILE, py);
+            ctx.lineTo(px + TILE, py + TILE);
+          }
+        }
+      }
+      ctx.stroke();
+      ctx.lineCap = "butt";
+
+      // 3. Tile symbols
       for (let y = 0; y < room.height; y++) {
         for (let x = 0; x < room.width; x++) {
           const kind: TileKind = tileAt(room, x, y);
-          const px = x * TILE_SIZE;
-          const py = y * TILE_SIZE;
+          if (kind === "wall" || kind === "floor") continue;
+          const px = x * TILE;
+          const py = y * TILE;
+          const cx = px + TILE / 2;
+          const gy = py + TILE / 2 - 5; // glyph centre (label sits below)
+          const labelY = py + TILE - 9;
           const collapsed = playerState.collapsedBridges.includes(coordKey(x, y));
 
-          if (kind === "wall") {
-            ctx.fillStyle = "#161b26";
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-            ctx.fillStyle = "#1e2534";
-            ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 10);
-            ctx.strokeStyle = "#0a0d13";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            // Stone masonry seam
-            ctx.beginPath();
-            ctx.moveTo(px + 3, py + TILE_SIZE * 0.5);
-            ctx.lineTo(px + TILE_SIZE - 3, py + TILE_SIZE * 0.5);
-            ctx.stroke();
-            continue;
-          }
-
-          // Base flagstone floor
-          ctx.fillStyle = (x + y) % 2 === 0 ? "#12161f" : "#10141c";
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.strokeStyle = "rgba(255,255,255,0.035)";
-          ctx.lineWidth = 1;
-          ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
-
-          const cx = px + TILE_SIZE / 2;
-          const cy = py + TILE_SIZE / 2;
-
           if (kind === "start") {
-            ctx.fillStyle = "rgba(34, 211, 238, 0.14)";
-            ctx.fillRect(px + 6, py + 6, TILE_SIZE - 12, TILE_SIZE - 12);
-            ctx.strokeStyle = "rgba(34, 211, 238, 0.5)";
-            ctx.strokeRect(px + 8, py + 8, TILE_SIZE - 16, TILE_SIZE - 16);
-            ctx.fillStyle = "#67e8f9";
-            ctx.font = "600 10px JetBrains Mono, monospace";
-            ctx.textAlign = "center";
-            ctx.fillText("START", cx, py + TILE_SIZE - 12);
+            ctx.strokeStyle = C.ink2;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.strokeRect(px + 6.5, py + 6.5, TILE - 13, TILE - 13);
+            ctx.setLineDash([]);
+            tileLabel(ctx, "START", cx, py + TILE - 12, C.ink2);
           } else if (kind === "exit") {
-            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 28);
-            grad.addColorStop(0, `rgba(16, 185, 129, ${0.85 * torchFlicker})`);
-            grad.addColorStop(1, "rgba(16, 185, 129, 0.08)");
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, 26, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = "#34d399";
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.fillStyle = "#ecfdf5";
-            ctx.font = "700 11px JetBrains Mono, monospace";
+            ctx.fillStyle = C.greenWash;
+            ctx.fillRect(px + 6, py + 6, TILE - 12, TILE - 12);
+            ctx.strokeStyle = C.green;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(px + 6.75, py + 6.75, TILE - 13.5, TILE - 13.5);
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 10.5, py + 10.5, TILE - 21, TILE - 21);
+            ctx.fillStyle = C.green;
+            ctx.font = `600 11px ${MONO}`;
             ctx.textAlign = "center";
-            ctx.fillText("EXIT", cx, cy + 4);
+            ctx.textBaseline = "middle";
+            ctx.fillText("EXIT", cx, py + TILE / 2);
           } else if (kind === "iron_key" && !playerState.hasIronKey) {
-            drawBadgeTile(ctx, cx, cy, "#94a3b8", "🔑", "IRON KEY");
+            drawKey(ctx, cx, gy, C.steel);
+            tileLabel(ctx, "IRON KEY", cx, labelY, C.steel);
           } else if (kind === "brass_key" && !playerState.hasBrassKey) {
-            drawBadgeTile(ctx, cx, cy, "#f59e0b", "🗝️", "BRASS KEY");
+            drawKey(ctx, cx, gy, C.brass);
+            tileLabel(ctx, "BRASS KEY", cx, labelY, C.brass);
           } else if (kind === "relic" && !playerState.hasRelic) {
-            const rGrad = ctx.createRadialGradient(cx, cy, 3, cx, cy, 26);
-            rGrad.addColorStop(0, `rgba(251, 191, 36, ${0.42 + 0.25 * pulse})`);
-            rGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
-            ctx.fillStyle = rGrad;
-            ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-            drawBadgeTile(ctx, cx, cy, "#fbbf24", "✦", "RELIC");
-          } else if (kind === "lever") {
-            const leverColor = playerState.leverOn ? "#10b981" : "#f59e0b";
-            ctx.fillStyle = playerState.leverOn ? "rgba(16,185,129,0.22)" : "rgba(245,158,11,0.16)";
             ctx.beginPath();
-            ctx.roundRect(px + 10, py + 10, TILE_SIZE - 20, TILE_SIZE - 20, 8);
+            ctx.moveTo(cx, gy - 12);
+            ctx.lineTo(cx + 11, gy - 2);
+            ctx.lineTo(cx, gy + 11);
+            ctx.lineTo(cx - 11, gy - 2);
+            ctx.closePath();
+            ctx.fillStyle = C.goldFill;
             ctx.fill();
-            ctx.strokeStyle = leverColor;
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = C.gold;
+            ctx.lineWidth = 1.5;
             ctx.stroke();
-            // Lever handle
             ctx.beginPath();
-            ctx.moveTo(cx, cy + 8);
-            ctx.lineTo(playerState.leverOn ? cx + 12 : cx - 12, cy - 10);
-            ctx.strokeStyle = "#fde68a";
-            ctx.lineWidth = 3.5;
+            ctx.moveTo(cx - 11, gy - 2);
+            ctx.lineTo(cx + 11, gy - 2);
+            ctx.moveTo(cx - 4, gy - 2);
+            ctx.lineTo(cx, gy + 11);
+            ctx.lineTo(cx + 4, gy - 2);
+            ctx.lineWidth = 1;
             ctx.stroke();
-            ctx.fillStyle = leverColor;
-            ctx.font = "700 9px JetBrains Mono, monospace";
-            ctx.textAlign = "center";
-            ctx.fillText(playerState.leverOn ? "LEVER ON" : "LEVER", cx, py + TILE_SIZE - 9);
+            tileLabel(ctx, "RELIC", cx, labelY, C.gold);
+          } else if (kind === "lever") {
+            const on = playerState.leverOn;
+            const col = on ? C.green : C.amber;
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(px + 16, gy + 6, TILE - 32, 8, 3);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = "round";
+            ctx.moveTo(cx, gy + 10);
+            ctx.lineTo(on ? cx + 12 : cx - 12, gy - 11);
+            ctx.stroke();
+            ctx.lineCap = "butt";
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(on ? cx + 12 : cx - 12, gy - 11, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            tileLabel(ctx, on ? "LEVER ON" : "LEVER", cx, labelY, col);
           } else if (kind === "bone_gate_east" || kind === "bone_gate_south") {
-            ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
-            ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-            ctx.strokeStyle = "#f87171";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
-            ctx.fillStyle = "#fecaca";
-            ctx.font = "700 20px Inter, sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText(kind === "bone_gate_east" ? "➜" : "⬇", cx, cy + 4);
-            ctx.fillStyle = "#fca5a5";
-            ctx.font = "700 8.5px JetBrains Mono, monospace";
-            ctx.fillText("1-WAY BONE", cx, py + TILE_SIZE - 8);
+            ctx.fillStyle = C.redWash;
+            ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+            drawOneWay(ctx, cx, gy, kind === "bone_gate_south" ? Math.PI / 2 : 0);
+            tileLabel(ctx, "1-WAY BONE", cx, labelY, C.red);
           } else if (kind === "crumbling_bridge") {
             if (collapsed) {
-              ctx.fillStyle = "#040508";
-              ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
-              ctx.strokeStyle = "rgba(239, 68, 68, 0.55)";
-              ctx.setLineDash([4, 4]);
-              ctx.strokeRect(px + 6, py + 6, TILE_SIZE - 12, TILE_SIZE - 12);
-              ctx.setLineDash([]);
-              ctx.fillStyle = "#f87171";
-              ctx.font = "700 9px JetBrains Mono, monospace";
-              ctx.textAlign = "center";
-              ctx.fillText("CHASM", cx, cy + 3);
-            } else {
-              ctx.fillStyle = "#5c3b1e";
-              ctx.fillRect(px + 6, py + 12, TILE_SIZE - 12, TILE_SIZE - 24);
-              ctx.strokeStyle = "#d97706";
-              ctx.lineWidth = 1.5;
-              for (let s = 14; s < TILE_SIZE - 10; s += 12) {
-                ctx.beginPath();
-                ctx.moveTo(px + s, py + 12);
-                ctx.lineTo(px + s, py + TILE_SIZE - 12);
-                ctx.stroke();
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(px + 4, py + 4, TILE - 8, TILE - 8);
+              ctx.fillStyle = C.redWash;
+              ctx.fill();
+              ctx.clip();
+              ctx.strokeStyle = "rgba(180, 35, 24, 0.32)";
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              for (let d = -TILE; d < TILE * 2; d += 6) {
+                ctx.moveTo(px + d, py + TILE);
+                ctx.lineTo(px + d + TILE, py);
+                ctx.moveTo(px + d, py);
+                ctx.lineTo(px + d + TILE, py + TILE);
               }
-              ctx.fillStyle = "#fde68a";
-              ctx.font = "700 8.5px JetBrains Mono, monospace";
+              ctx.stroke();
+              ctx.restore();
+              ctx.strokeStyle = C.red;
+              ctx.lineWidth = 1.5;
+              ctx.setLineDash([4, 3]);
+              ctx.strokeRect(px + 4.75, py + 4.75, TILE - 9.5, TILE - 9.5);
+              ctx.setLineDash([]);
+              ctx.fillStyle = C.floor;
+              ctx.fillRect(cx - 20, py + TILE / 2 - 8, 40, 16);
+              ctx.fillStyle = C.red;
+              ctx.font = `600 9px ${MONO}`;
               ctx.textAlign = "center";
-              ctx.fillText("CRUMBLE", cx, py + TILE_SIZE - 6);
+              ctx.textBaseline = "middle";
+              ctx.fillText("CHASM", cx, py + TILE / 2);
+            } else {
+              ctx.fillStyle = C.woodWash;
+              ctx.fillRect(px + 8, py + 8, TILE - 16, TILE - 22);
+              ctx.strokeStyle = C.wood;
+              ctx.lineWidth = 1.2;
+              for (let i = 0; i < 4; i++) {
+                ctx.strokeRect(px + 10.5, py + 10.5 + i * 10, TILE - 21, 7);
+              }
+              // hairline crack across the planks
+              ctx.beginPath();
+              ctx.moveTo(px + 22, py + 10);
+              ctx.lineTo(px + 28, py + 26);
+              ctx.lineTo(px + 24, py + 36);
+              ctx.lineTo(px + 31, py + 50);
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              tileLabel(ctx, "CRUMBLING", cx, labelY + 2, C.wood);
             }
           } else if (kind === "exit_gate" || kind === "brass_door") {
             const isBrass = kind === "brass_door";
@@ -218,86 +336,89 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
               : (!room.exitGateRequires.ironKey || playerState.hasIronKey) &&
                 (!room.exitGateRequires.lever || playerState.leverOn) &&
                 (!room.exitGateRequires.relic || playerState.hasRelic);
-            ctx.fillStyle = unlocked
-              ? "rgba(16, 185, 129, 0.2)"
-              : isBrass
-                ? "rgba(245, 158, 11, 0.22)"
-                : "rgba(148, 163, 184, 0.22)";
-            ctx.fillRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
-            ctx.strokeStyle = unlocked ? "#34d399" : isBrass ? "#f59e0b" : "#cbd5e1";
-            ctx.lineWidth = 2.5;
-            ctx.strokeRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
-            // Iron bars
-            if (!unlocked) {
-              for (let b = 16; b < TILE_SIZE - 12; b += 12) {
-                ctx.beginPath();
-                ctx.moveTo(px + b, py + 6);
-                ctx.lineTo(px + b, py + TILE_SIZE - 18);
-                ctx.stroke();
+            const col = unlocked ? C.green : isBrass ? C.brass : C.steel;
+            const gx0 = px + 9;
+            const gy0 = py + 8;
+            const gw = TILE - 18;
+            const gh = TILE - 24;
+            ctx.strokeStyle = col;
+            if (unlocked) {
+              ctx.lineWidth = 1.5;
+              ctx.setLineDash([4, 3]);
+              ctx.strokeRect(gx0 + 0.75, gy0 + 0.75, gw - 1.5, gh - 1.5);
+              ctx.setLineDash([]);
+            } else {
+              ctx.fillStyle = isBrass ? C.brassWash : C.steelWash;
+              ctx.fillRect(gx0, gy0, gw, gh);
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(gx0 + 0.75, gy0 + 0.75, gw - 1.5, gh - 1.5);
+              ctx.beginPath();
+              for (let b = gx0 + 9; b < gx0 + gw - 4; b += 8) {
+                ctx.moveTo(b, gy0 + 1);
+                ctx.lineTo(b, gy0 + gh - 1);
               }
+              ctx.moveTo(gx0 + 1, gy0 + gh / 2);
+              ctx.lineTo(gx0 + gw - 1, gy0 + gh / 2);
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
             }
-            ctx.fillStyle = unlocked ? "#6ee7b7" : "#f8fafc";
-            ctx.font = "700 8.5px JetBrains Mono, monospace";
-            ctx.textAlign = "center";
-            ctx.fillText(unlocked ? "OPEN" : isBrass ? "BRASS DOOR" : "EXIT GATE", cx, py + TILE_SIZE - 8);
+            tileLabel(ctx, unlocked ? "OPEN" : isBrass ? "BRASS DOOR" : "EXIT GATE", cx, labelY + 2, col);
           }
         }
       }
 
-      // 2. Render Glowing Amber 3-Rune MUS Lock Overlay Arcs!
+      // 4. MUS rune annotations: amber tile outlines, dashed links, numbered callouts
       const musCoords = musNodes
-        .map((n, idx) => ({
-          idx,
-          label: n.label,
-          coord: n.coord,
-        }))
-        .filter((n): n is { idx: number; label: string; coord: GridCoord } => Boolean(n.coord));
+        .map((n, idx) => ({ idx, coord: n.coord }))
+        .filter((n): n is { idx: number; coord: GridCoord } => Boolean(n.coord));
 
-      if (musCoords.length >= 2) {
-        ctx.save();
-        ctx.strokeStyle = `rgba(245, 158, 11, ${0.65 + 0.3 * pulse})`;
-        ctx.lineWidth = 3;
-        ctx.shadowColor = "#f59e0b";
-        ctx.shadowBlur = 14;
-        ctx.setLineDash([8, 6]);
-        ctx.lineDashOffset = -now / 45;
-
-        for (let i = 0; i < musCoords.length; i++) {
-          const a = musCoords[i].coord;
-          const b = musCoords[(i + 1) % musCoords.length].coord;
-          const ax = a.x * TILE_SIZE + TILE_SIZE / 2;
-          const ay = a.y * TILE_SIZE + TILE_SIZE / 2;
-          const bx = b.x * TILE_SIZE + TILE_SIZE / 2;
-          const by = b.y * TILE_SIZE + TILE_SIZE / 2;
-          const mx = (ax + bx) / 2;
-          const my = (ay + by) / 2 - 22;
-          ctx.beginPath();
-          ctx.moveTo(ax, ay);
-          ctx.quadraticCurveTo(mx, my, bx, by);
-          ctx.stroke();
+      if (musCoords.length > 0) {
+        ctx.strokeStyle = C.amber;
+        ctx.lineWidth = 1.5;
+        for (const mc of musCoords) {
+          ctx.strokeRect(mc.coord.x * TILE + 2.75, mc.coord.y * TILE + 2.75, TILE - 5.5, TILE - 5.5);
         }
-        ctx.restore();
 
-        // Numbered amber Rune medallions on MUS tiles
-        musCoords.forEach((mc) => {
-          const rx = mc.coord.x * TILE_SIZE + TILE_SIZE - 14;
-          const ry = mc.coord.y * TILE_SIZE + 14;
+        if (musCoords.length >= 2) {
           ctx.save();
-          ctx.fillStyle = "#f59e0b";
-          ctx.shadowColor = "#f59e0b";
-          ctx.shadowBlur = 12;
-          ctx.beginPath();
-          ctx.arc(rx, ry, 10, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#0d0f14";
-          ctx.font = "800 11px JetBrains Mono, monospace";
-          ctx.textAlign = "center";
-          ctx.fillText(String(mc.idx + 1), rx, ry + 4);
+          ctx.strokeStyle = "rgba(180, 88, 10, 0.75)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          const links = musCoords.length === 2 ? 1 : musCoords.length;
+          for (let i = 0; i < links; i++) {
+            const a = musCoords[i].coord;
+            const b = musCoords[(i + 1) % musCoords.length].coord;
+            const ax = a.x * TILE + TILE / 2;
+            const ay = a.y * TILE + TILE / 2;
+            const bx = b.x * TILE + TILE / 2;
+            const by = b.y * TILE + TILE / 2;
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 - 22, bx, by);
+            ctx.stroke();
+          }
           ctx.restore();
-        });
+        }
+
+        for (const mc of musCoords) {
+          const rx = mc.coord.x * TILE + TILE - 12;
+          const ry = mc.coord.y * TILE + 12;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 9, 0, Math.PI * 2);
+          ctx.fillStyle = C.amber;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.stroke();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = `600 10.5px ${MONO}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(mc.idx + 1), rx, ry + 0.5);
+        }
       }
 
-      // 3. Render Spectral Cyan Ghost Playtester Trail & Animated Adventurer!
+      // 5. Ghost Playtester trace (solver witness replayed in the real engine)
       if (ghostPath.length > 0) {
         const rawIdx = ghostPlaying ? ghostStepRef.current : ghostPath.length - 1;
         const curIdx = Math.max(0, Math.min(rawIdx, ghostPath.length - 1));
@@ -305,138 +426,212 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
         const frac = curIdx - floorIdx;
         const fromTile = ghostPath[floorIdx];
         const toTile = ghostPath[Math.min(floorIdx + 1, ghostPath.length - 1)];
+        const center = (c: number) => c * TILE + TILE / 2;
+        const curGx = center(fromTile.x + (toTile.x - fromTile.x) * frac);
+        const curGy = center(fromTile.y + (toTile.y - fromTile.y) * frac);
 
-        // Spectral trail
         ctx.save();
-        ctx.strokeStyle = ghostColor;
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = 4;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.shadowColor = ghostColor;
-        ctx.shadowBlur = 12;
         ctx.beginPath();
-        for (let i = 0; i <= floorIdx && i < ghostPath.length; i++) {
-          const gx = ghostPath[i].x * TILE_SIZE + TILE_SIZE / 2;
-          const gy = ghostPath[i].y * TILE_SIZE + TILE_SIZE / 2;
+        for (let i = 0; i <= floorIdx; i++) {
+          const gx = center(ghostPath[i].x);
+          const gy = center(ghostPath[i].y);
           if (i === 0) ctx.moveTo(gx, gy);
           else ctx.lineTo(gx, gy);
         }
-        const curGx = (fromTile.x + (toTile.x - fromTile.x) * frac) * TILE_SIZE + TILE_SIZE / 2;
-        const curGy = (fromTile.y + (toTile.y - fromTile.y) * frac) * TILE_SIZE + TILE_SIZE / 2;
         ctx.lineTo(curGx, curGy);
+        // White casing keeps the trace legible where it crosses tile symbols and labels
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = ghostColor;
+        ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Translucent spectral ghost playtester avatar
-        ctx.globalAlpha = 0.88;
-        const gGrad = ctx.createRadialGradient(curGx, curGy, 2, curGx, curGy, 20);
-        gGrad.addColorStop(0, "#ffffff");
-        gGrad.addColorStop(0.45, ghostColor);
-        gGrad.addColorStop(1, "rgba(34, 211, 238, 0)");
-        ctx.fillStyle = gGrad;
-        ctx.beginPath();
-        ctx.arc(curGx, curGy, 19, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Ghost eyes
-        ctx.fillStyle = "#0d0f14";
-        ctx.beginPath();
-        ctx.arc(curGx - 4, curGy - 2, 2.3, 0, Math.PI * 2);
-        ctx.arc(curGx + 4, curGy - 2, 2.3, 0, Math.PI * 2);
-        ctx.fill();
+        // Step markers
+        ctx.fillStyle = ghostColor;
+        for (let i = 0; i <= floorIdx; i++) {
+          ctx.beginPath();
+          ctx.arc(center(ghostPath[i].x), center(ghostPath[i].y), i === 0 ? 4 : 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
+
+        drawGhost(ctx, curGx, curGy, ghostColor);
       }
 
-      // 4. Render Interactive Torchlit Player Adventurer
-      const ppx = playerState.pos.x * TILE_SIZE + TILE_SIZE / 2;
-      const ppy = playerState.pos.y * TILE_SIZE + TILE_SIZE / 2;
-
-      // Warm torchlight aura around player
-      const aura = ctx.createRadialGradient(ppx, ppy, 8, ppx, ppy, TILE_SIZE * 2.2);
-      aura.addColorStop(0, `rgba(245, 158, 11, ${0.2 * torchFlicker})`);
-      aura.addColorStop(1, "rgba(245, 158, 11, 0)");
-      ctx.fillStyle = aura;
-      ctx.fillRect(0, 0, W, H);
-
-      ctx.save();
-      ctx.fillStyle = "#f59e0b";
-      ctx.shadowColor = "#f59e0b";
-      ctx.shadowBlur = 14;
+      // 6. Player
+      const ppx = playerState.pos.x * TILE + TILE / 2;
+      const ppy = playerState.pos.y * TILE + TILE / 2;
       ctx.beginPath();
-      ctx.arc(ppx, ppy, 15, 0, Math.PI * 2);
+      ctx.arc(ppx, ppy, 13, 0, Math.PI * 2);
+      ctx.fillStyle = C.ink;
       ctx.fill();
-      ctx.strokeStyle = "#fef3c7";
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#FFFFFF";
       ctx.stroke();
-      ctx.fillStyle = "#0d0f14";
-      ctx.font = "800 12px Inter, sans-serif";
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `600 9px ${MONO}`;
       ctx.textAlign = "center";
-      ctx.fillText("YOU", ppx, ppy + 4);
-      ctx.restore();
+      ctx.textBaseline = "middle";
+      ctx.fillText("YOU", ppx, ppy + 0.5);
 
-      // Edit-mode grid highlight border
+      // 7. Edit mode: frame the editable map and highlight the hovered interior tile
       if (editMode) {
-        ctx.strokeStyle = "rgba(245, 158, 11, 0.32)";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(2, 2, W - 4, H - 4);
+        ctx.strokeStyle = C.amber;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(-3.5, -3.5, W + 7, H + 7);
+        ctx.setLineDash([]);
+
+        const hv = hoverRef.current;
+        if (hv && hv.x > 0 && hv.y > 0 && hv.x < room.width - 1 && hv.y < room.height - 1) {
+          const hk = tileAt(room, hv.x, hv.y);
+          if (hk !== "start" && hk !== "exit") {
+            ctx.fillStyle = "rgba(180, 88, 10, 0.08)";
+            ctx.fillRect(hv.x * TILE, hv.y * TILE, TILE, TILE);
+            ctx.strokeStyle = C.amber;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(hv.x * TILE + 1, hv.y * TILE + 1, TILE - 2, TILE - 2);
+          }
+        }
       }
 
+      ctx.restore();
       rafId = requestAnimationFrame(draw);
     };
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [room, playerState, ghostPath, ghostPlaying, ghostColor, musNodes, editMode]);
+  }, [room, playerState, ghostPath, ghostPlaying, ghostColor, musNodes, editMode, cssW, cssH]);
+
+  const tileFromEvent = (e: React.MouseEvent<HTMLCanvasElement>): GridCoord | null => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const scale = cssW / rect.width;
+    const lx = (e.clientX - rect.left) * scale - GUTTER;
+    const ly = (e.clientY - rect.top) * scale - GUTTER;
+    if (lx < 0 || ly < 0) return null;
+    const tx = Math.floor(lx / TILE);
+    const ty = Math.floor(ly / TILE);
+    if (tx >= room.width || ty >= room.height) return null;
+    return { x: tx, y: ty };
+  };
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!editMode || !canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const scaleX = canvasRef.current.width / rect.width;
-    const scaleY = canvasRef.current.height / rect.height;
-    const tx = Math.floor(((e.clientX - rect.left) * scaleX) / TILE_SIZE);
-    const ty = Math.floor(((e.clientY - rect.top) * scaleY) / TILE_SIZE);
-    if (tx >= 0 && tx < room.width && ty >= 0 && ty < room.height) {
-      onTileClick(tx, ty);
-    }
+    if (!editMode) return;
+    const t = tileFromEvent(e);
+    if (t) onTileClick(t.x, t.y);
   };
 
   return (
     <canvas
       ref={canvasRef}
       onClick={handleClick}
+      onMouseMove={(e) => {
+        hoverRef.current = editMode ? tileFromEvent(e) : null;
+      }}
+      onMouseLeave={() => {
+        hoverRef.current = null;
+      }}
+      role="img"
+      aria-label={`${room.name}: ${room.width} by ${room.height} tile floor plan`}
       style={{
+        width: cssW,
         maxWidth: "100%",
         height: "auto",
         cursor: editMode ? "crosshair" : "default",
-        borderRadius: 8,
       }}
       data-testid="cryptlock-canvas"
     />
   );
 };
 
-function drawBadgeTile(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  color: string,
-  icon: string,
-  label: string
-) {
+function tileLabel(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.font = `600 8.5px ${MONO}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(text, cx, y);
+}
+
+/** Key glyph: bow ring, shaft, two teeth. */
+function drawKey(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string) {
   ctx.save();
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
-  ctx.beginPath();
-  ctx.arc(cx, cy - 4, 17, 0, Math.PI * 2);
-  ctx.fill();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(cx - 8, cy, 5.5, 0, Math.PI * 2);
+  ctx.moveTo(cx - 2.5, cy);
+  ctx.lineTo(cx + 12, cy);
+  ctx.moveTo(cx + 7, cy);
+  ctx.lineTo(cx + 7, cy + 4.5);
+  ctx.moveTo(cx + 11.5, cy);
+  ctx.lineTo(cx + 11.5, cy + 5.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** One-way passage drawn as a diode symbol (triangle + bar) pointing in the permitted direction. */
+function drawOneWay(ctx: CanvasRenderingContext2D, cx: number, cy: number, rotation: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rotation);
+  ctx.strokeStyle = C.red;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-26, 0);
+  ctx.lineTo(-9, 0);
+  ctx.moveTo(9, 0);
+  ctx.lineTo(26, 0);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-9, -10);
+  ctx.lineTo(7, 0);
+  ctx.lineTo(-9, 10);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(180, 35, 24, 0.14)";
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(9, -10);
+  ctx.lineTo(9, 10);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Ghost Playtester head: flat silhouette with a white halo so it reads over the trace. */
+function drawGhost(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  const r = 10;
+  const top = y - 2;
+  const bottom = y + 10;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x - r, bottom);
+  ctx.lineTo(x - r, top);
+  ctx.arc(x, top, r, Math.PI, 0);
+  ctx.lineTo(x + r, bottom);
+  const w = (2 * r) / 3;
+  for (let i = 0; i < 3; i++) {
+    const x0 = x + r - i * w;
+    ctx.quadraticCurveTo(x0 - w / 2, bottom - 5, x0 - w, bottom);
+  }
+  ctx.closePath();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#FFFFFF";
   ctx.stroke();
   ctx.fillStyle = color;
-  ctx.font = "700 18px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(icon, cx, cy + 2);
-  ctx.font = "700 8.5px JetBrains Mono, monospace";
-  ctx.fillText(label, cx, cy + 24);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(x - 3.5, top + 1, 2, 0, Math.PI * 2);
+  ctx.moveTo(x + 5.5, top + 1);
+  ctx.arc(x + 3.5, top + 1, 2, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 

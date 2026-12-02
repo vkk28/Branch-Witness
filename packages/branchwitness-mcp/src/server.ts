@@ -13,6 +13,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -45,6 +47,210 @@ function withZ3Lock<T>(fn: () => Promise<T>): Promise<T> {
     () => undefined
   );
   return next;
+}
+
+// ---------- Real XForm replay via milkway/rxeval WASM (Node build) ----------
+
+const RXEVAL_ENGINE_LABEL = "milkway/rxeval 0.1.2 WASM";
+const RXEVAL_NODE_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../vendor/rxeval-wasm/pkg-node/rxeval_wasm.js"
+);
+
+interface RxEvalNodeModule {
+  replay_sequence_json(xformXml: string, stepsJson: string, watchPathsJson: string): string;
+  rxeval_version(): string;
+}
+
+let rxevalModule: RxEvalNodeModule | null = null;
+function loadRxEvalNode(): RxEvalNodeModule {
+  if (rxevalModule) return rxevalModule;
+  if (!fs.existsSync(RXEVAL_NODE_PATH)) {
+    throw new Error(
+      `rxeval Node WASM build not found at ${RXEVAL_NODE_PATH}. Build it with wasm-pack (--target nodejs) into vendor/rxeval-wasm/pkg-node.`
+    );
+  }
+  const require = createRequire(import.meta.url);
+  rxevalModule = require(RXEVAL_NODE_PATH) as RxEvalNodeModule;
+  return rxevalModule;
+}
+
+interface XFormBindIndex {
+  /** Short field name -> every full nodeset path ending in that name. */
+  byShortName: Map<string, string[]>;
+  /** Full nodeset paths whose bind carries a `calculate` expression. */
+  calculated: Set<string>;
+  allPaths: Set<string>;
+}
+
+function indexXFormBinds(xml: string): XFormBindIndex {
+  const byShortName = new Map<string, string[]>();
+  const calculated = new Set<string>();
+  const allPaths = new Set<string>();
+  for (const m of xml.matchAll(/<bind\b([^>]*)>/g)) {
+    const attrs = m[1];
+    const nodeset = /\bnodeset="([^"]+)"/.exec(attrs)?.[1];
+    if (!nodeset) continue;
+    allPaths.add(nodeset);
+    if (/\bcalculate="/.test(attrs)) calculated.add(nodeset);
+    const short = nodeset.split("/").pop() ?? nodeset;
+    const list = byShortName.get(short) ?? [];
+    if (!list.includes(nodeset)) list.push(nodeset);
+    byShortName.set(short, list);
+  }
+  return { byShortName, calculated, allPaths };
+}
+
+type XFormReplayStep = { label: string; sets: Record<string, string> };
+
+/** Accepts a witness map `{ field: value }` or an array of `{ label?, sets }` steps. */
+function normalizeXFormSteps(parsed: unknown): XFormReplayStep[] {
+  const toSets = (obj: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, String(v)]));
+  if (Array.isArray(parsed)) {
+    return parsed.map((s, i) => {
+      if (!s || typeof s !== "object" || typeof (s as { sets?: unknown }).sets !== "object") {
+        throw new Error(`XForm replay step ${i} must be an object with a "sets" map.`);
+      }
+      const step = s as { label?: unknown; sets: Record<string, unknown> };
+      return { label: typeof step.label === "string" ? step.label : `step ${i}`, sets: toSets(step.sets) };
+    });
+  }
+  if (parsed && typeof parsed === "object") {
+    return [{ label: "witness", sets: toSets(parsed as Record<string, unknown>) }];
+  }
+  throw new Error("XForm stepsJson must be a { field: value } witness map or an array of { label, sets } steps.");
+}
+
+function replayXFormWithRxEval(opts: {
+  artifactPath: string;
+  xml: string;
+  parsedSteps: unknown;
+  targetOutcomeId?: string;
+  watchFields?: string[];
+}) {
+  const rx = loadRxEvalNode();
+  const index = indexXFormBinds(opts.xml);
+  const unresolved: Array<{ field: string; reason: string }> = [];
+
+  const resolve = (field: string): string | null => {
+    if (field.startsWith("/")) {
+      if (index.allPaths.has(field)) return field;
+      unresolved.push({ field, reason: "no <bind> with this nodeset" });
+      return null;
+    }
+    const candidates = index.byShortName.get(field) ?? [];
+    if (candidates.length === 1) return candidates[0];
+    unresolved.push({
+      field,
+      reason: candidates.length === 0 ? "no <bind> ending in this name" : `ambiguous: ${candidates.join(", ")}`,
+    });
+    return null;
+  };
+
+  const steps = normalizeXFormSteps(opts.parsedSteps);
+  // Keys are reported back using the caller's own field names.
+  const nameToPath = new Map<string, string>();
+  const calculatedRequests: Array<{ field: string; path: string; requested: string }> = [];
+  const rxSteps = steps.map((step) => {
+    const sets: Record<string, string> = {};
+    for (const [field, value] of Object.entries(step.sets)) {
+      const p = resolve(field);
+      if (!p) continue;
+      nameToPath.set(field, p);
+      if (index.calculated.has(p)) {
+        // Calculated binds are recomputed by the engine; check them instead of overwriting.
+        calculatedRequests.push({ field, path: p, requested: value });
+      } else {
+        sets[p] = value;
+      }
+    }
+    return { label: step.label, sets };
+  });
+
+  for (const field of [...(opts.watchFields ?? []), ...(opts.targetOutcomeId ? [opts.targetOutcomeId] : [])]) {
+    const p = resolve(field);
+    if (p) nameToPath.set(field, p);
+  }
+
+  const t0 = performance.now();
+  const raw = rx.replay_sequence_json(
+    opts.xml,
+    JSON.stringify(rxSteps),
+    JSON.stringify([...new Set(nameToPath.values())])
+  );
+  const elapsedMs = +(performance.now() - t0).toFixed(2);
+  const rows = JSON.parse(raw) as Array<{
+    step_index: number;
+    label: string;
+    values: Record<string, string>;
+    relevant: Record<string, boolean>;
+    failed_count?: number;
+  }>;
+
+  const project = (row: (typeof rows)[number]) => {
+    const relevant: Record<string, boolean> = {};
+    const values: Record<string, string> = {};
+    for (const [field, p] of nameToPath) {
+      relevant[field] = Boolean(row.relevant[p]);
+      values[field] = row.values[p] ?? "";
+    }
+    return { relevant, values };
+  };
+
+  const stepResults = rows.map((row) => ({
+    stepIndex: row.step_index,
+    label: row.label,
+    failedCount: row.failed_count ?? 0,
+    ...project(row),
+  }));
+  const final = stepResults[stepResults.length - 1] ?? { relevant: {}, values: {}, failedCount: 0 };
+  const inputFields = new Set(steps.flatMap((s) => Object.keys(s.sets)));
+  // Inputs the engine evaluated as non-relevant: their answers would be blank in an ODK submission,
+  // so any relevance that depends on them is not a genuine qualifying path.
+  const nonRelevantInputs = [...inputFields].filter(
+    (f) => nameToPath.has(f) && final.relevant[f] === false
+  );
+  const calculatedFields = calculatedRequests.map((c) => ({
+    field: c.field,
+    requested: c.requested,
+    evaluated: final.values[c.field] ?? "",
+    matches: (final.values[c.field] ?? "") === c.requested,
+  }));
+  const failedCount = stepResults.reduce((n, s) => n + s.failedCount, 0);
+  const valid = unresolved.length === 0 && failedCount === 0;
+  const targetRelevant = opts.targetOutcomeId ? (final.relevant[opts.targetOutcomeId] ?? null) : null;
+
+  return {
+    artifact: opts.artifactPath,
+    kind: "xform",
+    engine: RXEVAL_ENGINE_LABEL,
+    engineVersion: rx.rxeval_version(),
+    /** The replay ran: every field resolved and the engine reported no failed evaluations. */
+    valid,
+    /**
+     * The witness is a genuine qualifying path in the real engine: the target is relevant, every answered
+     * input is itself relevant, and every requested calculated value matches what the engine computed.
+     */
+    qualifies:
+      opts.targetOutcomeId !== undefined
+        ? valid &&
+          targetRelevant === true &&
+          nonRelevantInputs.length === 0 &&
+          calculatedFields.every((c) => c.matches)
+        : null,
+    replayedSteps: stepResults.length,
+    elapsedMs,
+    target: opts.targetOutcomeId ? { id: opts.targetOutcomeId, relevant: targetRelevant } : undefined,
+    allInputsRelevant: nonRelevantInputs.length === 0,
+    nonRelevantInputs,
+    calculatedFields,
+    unresolvedFields: unresolved,
+    resolvedPaths: Object.fromEntries(nameToPath),
+    relevant: final.relevant,
+    values: final.values,
+    steps: stepResults,
+  };
 }
 
 function resolveIR(opts: {
@@ -133,12 +339,18 @@ server.tool(
 // Tool 4: replay_witness
 server.tool(
   "replay_witness",
-  "Concretely replays a synthesized witness trajectory or input assignment against a CryptLock dungeon room or XForm XML to confirm reachability / trap reproduction outside the solver.",
+  "Concretely replays a synthesized witness trajectory or input assignment outside the solver. Dungeon rooms re-apply the compiled transition updates; XForm XML/XLSX witnesses are evaluated in the real milkway/rxeval 0.1.2 WASM engine, returning evaluated relevance and values.",
   {
     artifactPath: z.string().describe("Path to dungeon room JSON or XForm XML/XLSX"),
-    stepsJson: z.string().describe("JSON array of witness actions/steps or key-value input map"),
+    stepsJson: z
+      .string()
+      .describe(
+        "Dungeon: JSON array of macro actions. XForm: { field: value } witness map or array of { label, sets } steps; fields may be short names (Id10013) or full nodeset paths."
+      ),
+    targetOutcomeId: z.string().optional().describe("XForm only: field whose evaluated relevance is reported as `target`"),
+    watchFields: z.array(z.string()).optional().describe("XForm only: extra fields to report relevance and values for"),
   },
-  async ({ artifactPath, stepsJson }) => {
+  async ({ artifactPath, stepsJson, targetOutcomeId, watchFields }) => {
     const loaded = loadArtifactToIR(artifactPath);
     const parsedSteps = JSON.parse(stepsJson);
 
@@ -190,25 +402,23 @@ server.tool(
       };
     }
 
-    // XForm DAG witness confirmation
-    return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(
-            {
-              artifact: loaded.path,
-              kind: loaded.kind,
-              witnessInputs: parsedSteps,
-              outcomeCount: loaded.ir.outcomes.length,
-              confirmed: true,
-            },
-            null,
-            2
-          ),
-        },
-      ],
-    };
+    if (loaded.kind === "xform") {
+      const xml = loaded.xml ?? fs.readFileSync(path.resolve(artifactPath), "utf8");
+      const result = replayXFormWithRxEval({
+        artifactPath: loaded.path,
+        xml,
+        parsedSteps,
+        targetOutcomeId,
+        watchFields,
+      });
+      return {
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      };
+    }
+
+    throw new Error(
+      `replay_witness supports dungeon rooms and XForm XML/XLSX artifacts; got kind "${loaded.kind}".`
+    );
   }
 );
 

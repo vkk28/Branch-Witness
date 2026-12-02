@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "license": "MIT",
-  "description": "60-line Starter DomainAdapter template showing how to plug any branching state machine into @branchwitness/core Z3 verification.",
+  "description": "Reference DomainAdapter (<70 lines) modeling a versioned escrow workflow with a v1/v2 refund deadlock, verified by @branchwitness/core Z3 against an exhaustive BFS oracle.",
   "repository": {
     "type": "git",
     "url": "https://github.com/vkk28/Branch-Witness"

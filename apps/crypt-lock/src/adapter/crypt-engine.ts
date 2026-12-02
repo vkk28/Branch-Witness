@@ -186,15 +186,13 @@ export function applyCardinalStep(
   return { next, moved: true, event };
 }
 
-/**
- * Fast BFS/A* tile pathfinder inside open floor tiles (for expanding macro-steps to exact tiles).
- */
-export function findFloorPath(
+function bfsFloorPath(
   room: DungeonRoomSpec,
   state: CryptEngineState,
   from: GridCoord,
   to: GridCoord,
-  allowTargetTile = true
+  allowTargetTile: boolean,
+  allowKeyTransit: boolean
 ): GridCoord[] | null {
   if (from.x === to.x && from.y === to.y) return [from];
   const queue: Array<{ pos: GridCoord; path: GridCoord[] }> = [{ pos: from, path: [from] }];
@@ -217,12 +215,13 @@ export function findFloorPath(
       const t = tileAt(room, nx, ny);
       if (t === "wall") continue;
 
-      // Only walk through non-mutating open tiles unless reaching the explicit macro target
+      // Prefer non-mutating open tiles; optionally allow transiting key tiles when they sit on the only corridor
+      // (still never accidentally stepping on Altar Relic or Lever unless explicitly targeted).
       const walkablePassive =
         t === "floor" ||
         t === "start" ||
-        (t === "iron_key" && state.hasIronKey) ||
-        (t === "brass_key" && state.hasBrassKey) ||
+        (t === "iron_key" && (state.hasIronKey || allowKeyTransit)) ||
+        (t === "brass_key" && (state.hasBrassKey || allowKeyTransit)) ||
         (t === "relic" && state.hasRelic) ||
         (t === "exit_gate" && canUnlockExitGate(room, state)) ||
         (t === "brass_door" && state.hasBrassKey);
@@ -240,6 +239,25 @@ export function findFloorPath(
     }
   }
   return null;
+}
+
+/**
+ * Fast BFS/A* tile pathfinder inside open floor tiles (for expanding macro-steps to exact tiles).
+ * First attempts a strictly non-mutating corridor; if a key tile sits directly in the doorway
+ * (e.g. room1-naive-cheat's corridor to Exit), falls back to transiting key tiles while still
+ * preserving uncollected Relic/Lever avoidance.
+ */
+export function findFloorPath(
+  room: DungeonRoomSpec,
+  state: CryptEngineState,
+  from: GridCoord,
+  to: GridCoord,
+  allowTargetTile = true
+): GridCoord[] | null {
+  return (
+    bfsFloorPath(room, state, from, to, allowTargetTile, false) ??
+    bfsFloorPath(room, state, from, to, allowTargetTile, true)
+  );
 }
 
 /**

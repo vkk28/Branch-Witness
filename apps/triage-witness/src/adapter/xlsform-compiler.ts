@@ -19,6 +19,7 @@ import {
   type StateWorkflowIR,
   type UnmodeledFeature,
 } from "@branchwitness/core/browser";
+import { compileCalculatedBinds } from "./xform-calculate.js";
 
 export interface ParsedXFormBind {
   nodeset: string;
@@ -524,6 +525,58 @@ export function compileXFormXmlToIR(xml: string, formId = "xform"): {
     parsedRelByNodeset.set(b.nodeset, parser.parseExpr());
   }
 
+  const isNumericInput = (id: string) => numericVars.has(id) && !observedStringValues.has(id);
+  const inputEnumDomain = (id: string): string[] => {
+    const domainSet = new Set(observedStringValues.get(id) ?? ["", "yes", "no"]);
+    // Guarantee standard choices + "" (unanswered) are present
+    domainSet.add("");
+    if (domainSet.size === 1) {
+      domainSet.add("yes");
+      domainSet.add("no");
+    }
+    // Guarantee an "other" value exists for != 'yes' witnesses
+    if (!domainSet.has("no") && !domainSet.has("other")) {
+      domainSet.add("other");
+    }
+    return ["", ...[...domainSet].filter((v) => v !== "").sort()];
+  };
+  const declareInput = (id: string): IRVar =>
+    isNumericInput(id)
+      ? { name: id, type: "int", min: 0, max: 120, initial: 0, role: "input" }
+      : { name: id, type: "enum", domain: inputEnumDomain(id), initial: "", role: "input" };
+
+  // Calculated nodes become derived variables tied to their `calculate` expression,
+  // so Z3 cannot "answer" a calculation directly.
+  const calc = compileCalculatedBinds(
+    summary.binds
+      .filter((b) => b.calculate && b.type !== "group")
+      .map((b) => {
+        const id = varIdByNodeset.get(b.nodeset)!;
+        return { id, nodeset: b.nodeset, calculate: b.calculate!, relVar: `rel__${id}` };
+      }),
+    {
+      parseCondition: (text, nodeset) =>
+        new XPathParser(tokenizeXPath(text), {
+          varIdByNodeset,
+          observedStringValues,
+          numericVars,
+          unmodeled,
+          currentNodeset: nodeset,
+        }).parseExpr(),
+      resolvePath: (nodeset) => {
+        const existing = varIdByNodeset.get(nodeset);
+        if (existing) return existing;
+        const shortName = nodeset.split("/").filter(Boolean).pop() ?? nodeset;
+        varIdByNodeset.set(nodeset, shortName);
+        return shortName;
+      },
+      numericVars,
+      stringValues: observedStringValues,
+      inputEnumDomain,
+      isNumericInput,
+    }
+  );
+
   // Build ancestor-path map so child questions inherit ancestor group relevance!
   const bindNodesetSet = new Set(summary.binds.map((b) => b.nodeset));
   const getParentBindNodesets = (nodeset: string): string[] => {
@@ -560,38 +613,9 @@ export function compileXFormXmlToIR(xml: string, formId = "xform"): {
       role: "outcome",
     });
 
-    // Declare input/value variable for non-group leaf binds
+    // Declare input/value variable (or derived variable for calculated nodes) for non-group leaf binds
     if (b.type !== "group") {
-      if (numericVars.has(id) && !observedStringValues.has(id)) {
-        ensureVar({
-          name: id,
-          type: "int",
-          min: 0,
-          max: 120,
-          initial: 0,
-          role: "input",
-        });
-      } else {
-        const domainSet = observedStringValues.get(id) ?? new Set(["", "yes", "no"]);
-        // Guarantee standard choices + "" (unanswered) are present
-        domainSet.add("");
-        if (domainSet.size === 1) {
-          domainSet.add("yes");
-          domainSet.add("no");
-        }
-        // Guarantee an "other" value exists for != 'yes' witnesses
-        if (!domainSet.has("no") && !domainSet.has("other")) {
-          domainSet.add("other");
-        }
-        const ordered = ["", ...[...domainSet].filter((v) => v !== "").sort()];
-        ensureVar({
-          name: id,
-          type: "enum",
-          domain: ordered,
-          initial: "",
-          role: "input",
-        });
-      }
+      ensureVar(calc.derivedVars.get(id) ?? declareInput(id));
     }
 
     // Collect relevance conjuncts (parent group relevance + own relevance)
@@ -685,26 +709,11 @@ export function compileXFormXmlToIR(xml: string, formId = "xform"): {
   }
 
   // Declare any referenced variables that had no explicit <bind> (e.g. respondent_backgr/Id10013 if missing)
-  for (const [ns, id] of varIdByNodeset.entries()) {
-    if (!declaredVars.has(id)) {
-      if (numericVars.has(id) && !observedStringValues.has(id)) {
-        ensureVar({ name: id, type: "int", min: 0, max: 120, initial: 0, role: "input" });
-      } else {
-        const domainSet = observedStringValues.get(id) ?? new Set(["", "yes", "no"]);
-        domainSet.add("");
-        if (!domainSet.has("no") && !domainSet.has("other")) domainSet.add("other");
-        ensureVar({
-          name: id,
-          type: "enum",
-          domain: ["", ...[...domainSet].filter((v) => v !== "").sort()],
-          initial: "",
-          role: "input",
-        });
-      }
-      // Keep reference used
-      void ns;
-    }
+  for (const id of varIdByNodeset.values()) {
+    if (!declaredVars.has(id)) ensureVar(calc.derivedVars.get(id) ?? declareInput(id));
   }
+  for (const v of calc.auxVars) ensureVar(v);
+  clauses.push(...calc.clauses);
 
   return {
     ir: {

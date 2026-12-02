@@ -1,0 +1,200 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration test": {
+      "status": "passed",
+      "failingExample": "Counterexample: [[\"E\",\"E\",\"W\"]] (seed 767356345, shrunk 3 times). Start (3,1) → E (4,1) → E onto bridge (5,1) → W back to (4,1) with leverOn=false: collapsedBridges=[\"5,1\"], Exit unreachable per BFS.",
+      "lastRunTimestamp": 1796217859984
+    },
+    "3. Write preservation property tests (BEFORE implementing fix)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796218011189
+    },
+    "4.2 Verify bug condition exploration test now passes": {
+      "status": "passed",
+      "lastRunTimestamp": 1796218114476
+    },
+    "4.3 Verify preservation tests still pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1796218181134
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584167
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217596602
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217877707
+      }
+    ],
+    "2. Re-run the solver check on the unfixed trap preset and record the MUS (BEFORE implementing fix)": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584256
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217890534
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217934641
+      }
+    ],
+    "3. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584304
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217939840
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218026868
+      }
+    ],
+    "4.1 Verify the fix artifact and tile diff": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584337
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218032289
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218069363
+      }
+    ],
+    "4.2 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584370
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218075218
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218129984
+      }
+    ],
+    "4.3 Verify preservation tests still pass": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584405
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218135538
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218197824
+      }
+    ],
+    "5. Re-run the check on the repaired preset through branchwitness-mcp": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584436
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218203978
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218248743
+      }
+    ],
+    "6. Refresh the repair-gate receipt": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584469
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218254962
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218579741
+      }
+    ],
+    "7. Add the fast-check / repair-gate regression test for Checks 1, 2 and 3": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584503
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218585207
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218751691
+      }
+    ],
+    "8. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796217584535
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218757187
+      },
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218855091
+      }
+    ],
+    "4. Fix for Room 2 Crumbling Bridge / South Crypt Lever soft-lock": [
+      {
+        "executionId": "51ce2153-822c-43a5-98e2-280d072d6638",
+        "chatSessionId": "sess_1726c786-1ea2-4021-93ff-6fa58c53d55e",
+        "timestamp": 1796218197871
+      }
+    ]
+  }
+}

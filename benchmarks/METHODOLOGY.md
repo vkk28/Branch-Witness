@@ -5,17 +5,17 @@ This document records the exact pinned versions, verification oracles, measureme
 ## 1. Pinned Runtime & WebAssembly Toolchain
 | Component | Version / Commit | Purpose | Raw Size | Gzipped |
 | :--- | :--- | :--- | :---: | :---: |
-| **`z3-solver`** | `5.4.1` (npm) | Client-side SMT solver (Web Worker + Node CLI with `killThreads`) | 37.39 MB | **8.53 MB** |
+| **`z3-solver`** | `5.4.1` (npm) | Client-side SMT solver (Web Worker + Node CLI with `killThreads`) | 37.39 MB | **8.53 MiB (8.94 MB)** |
 | **`milkway/rxform`** *(patched)* | `0.1.5` @ `06a3d46f` + `Section.required` group-bind patch | Browser `.xlsx` → ODK XForm XML compiler (`470/470` parity vs `pyxform 4.5.0`) | 874 KB | **438.2 KB** |
 | **`milkway/rxeval`** | `0.1.2` @ `a1a6ffa3` (`regex` feature) | Rust XForms logic evaluator compiled to WASM | 1.1 MB | **430.8 KB** |
 | **`@getodk/xforms-engine`** | `1.1.1` (npm) | Reference reactive ODK XForms runtime in Chrome | — | — |
 | **`pyxform`** *(parity oracle)* | `4.5.0` (Python) | Ground-truth parity reference for `vendor/rxform` | — | — |
 
 ## 2. Timing Semantics (Epistemic Honesty)
-- **Cold Browser Load:** First visit streams `z3-built.wasm.gz` (8.53 MB, well under Cloudflare Pages' 25 MiB static asset limit) inside a dedicated Web Worker under `crossOriginIsolated === true` (COOP `same-origin` + COEP `require-corp`) and decompresses via `DecompressionStream('gzip')`. An explicit cold-load progress bar is displayed.
+- **Cold Browser Load:** First visit streams `z3-built.wasm.gz` (8.53 MiB (8.94 MB), well under Cloudflare Pages' 25 MiB static asset limit) inside a dedicated Web Worker under `crossOriginIsolated === true` (COOP `same-origin` + COEP `require-corp`) and decompresses via `DecompressionStream('gzip')`. An explicit cold-load progress bar is displayed.
 - **Local Solve Time (Post-Load):** All local solve badges report pure Z3 SMT solving & MUS extraction time *after* the one-time WASM load completes:
-  - WHO 2022 VA `Id10304_a` 3-clause deletion-minimal MUS in Chrome: **~12.3–19.5 ms**
-  - WHO 2022 VA Check 2 qualifying `SAT` witness: **~52–58 ms**
+  - WHO 2022 VA `Id10304_a` 3-clause deletion-minimal MUS in Chrome (66-variable cone including 41 `<bind calculate>` equations): **~23.8 ms** (full 470-bind diff: **~385.9 ms**)
+  - WHO 2022 VA Check 2 qualifying `SAT` witness (Node CLI/MCP, verified `qualifies: true` in real `rxeval 0.1.2 WASM`): **~210.8 ms** (full 3-check gate: **~521.2 ms**)
   - `CryptLock` Room 1 Check 3 Anti-Cheat rejection (`SAT` bypassing `Altar Relic`): **~24–29 ms**
   - `CryptLock` Room 2 Impossible Key Cycle (`UNSAT` + deletion-minimal MUS): **~58 ms**
 

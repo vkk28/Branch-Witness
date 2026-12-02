@@ -1,64 +1,42 @@
-/**
- * 60-Line Starter DomainAdapter — "Plug your state machine into Z3 in 1 file."
- *
- * Models an order/escrow approval workflow where an unintended refund deadlock
- * can arise if payment is captured without a refund transition. Zero edits to
- * `@branchwitness/core` required!
- */
-import {
-  E,
-  type DomainAdapter,
-  type IRTransition,
-  type ScalarValue,
-  type StateWorkflowIR,
-  type WitnessTraceStep,
-} from "@branchwitness/core";
+// Reference DomainAdapter: versioned escrow workflow -> BMC StateWorkflowIR.
+// States: 0=Created 1=Funded 2=Disputed 3=Closed 4=Refunded, 5=Arbitration (v2 only).
+// v1: Disputed -refund-> Refunded -settle-> Closed. v2 routes refund to Arbitration (no exit).
+import { E, type DomainAdapter, type Expr, type IRTransition, type ScalarValue, type StateWorkflowIR, type WitnessTraceStep } from "@branchwitness/core";
 
-export interface EscrowWorkflow {
-  id: string;
-  allowDisputeRefund: boolean;
-  requireReceiptBeforeClose: boolean;
-}
+export interface EscrowWorkflow { id: string; version: "v1" | "v2"; refund: boolean; receipt: boolean }
+export interface EscrowTrace { reachedClosed: boolean; steps: string[] }
 
-export const EscrowAdapter: DomainAdapter<EscrowWorkflow, string, { reachedClosed: boolean; steps: string[] }> = {
-  id: "escrow-starter",
-  name: "Escrow State-Machine Starter Adapter",
+type BinOp = { left: Expr; right: Expr };
+const at = (s: number) => E.eq(E.var("state"), E.int(s));
+const rcpt = E.eq(E.var("hasReceipt"), E.bool(true));
+const tr = (action: string, guard: IRTransition["guard"], updates: IRTransition["updates"]): IRTransition =>
+  ({ id: `t_${action}`, clauseId: `${action}_rule`, label: action, action, guard, updates });
+
+export const EscrowAdapter: DomainAdapter<EscrowWorkflow, string, EscrowTrace> = {
+  id: "escrow-reference",
+  name: "Escrow Reference Adapter (v1/v2)",
 
   compileToIR(wf: EscrowWorkflow): StateWorkflowIR {
-    // States: 0=Created, 1=Funded, 2=Disputed, 3=Closed
+    const known = wf.version === "v1" || wf.version === "v2";
     const transitions: IRTransition[] = [
-      { id: "t_fund", clauseId: "fund_rule", label: "Fund escrow", action: "fund", guard: E.eq(E.var("state"), E.int(0)), updates: { state: E.int(1) } },
-      { id: "t_receipt", clauseId: "receipt_rule", label: "Issue receipt", action: "issue_receipt", guard: E.and(E.eq(E.var("state"), E.int(1)), E.eq(E.var("hasReceipt"), E.bool(false))), updates: { hasReceipt: E.bool(true) } },
-      { id: "t_dispute", clauseId: "dispute_rule", label: "Open dispute", action: "open_dispute", guard: E.eq(E.var("state"), E.int(1)), updates: { state: E.int(2) } },
-      {
-        id: "t_close",
-        clauseId: "close_rule",
-        label: "Close escrow",
-        action: "close",
-        guard: wf.requireReceiptBeforeClose
-          ? E.and(E.eq(E.var("state"), E.int(1)), E.eq(E.var("hasReceipt"), E.bool(true)))
-          : E.eq(E.var("state"), E.int(1)),
-        updates: { state: E.int(3) },
-      },
-      ...(wf.allowDisputeRefund
-        ? [{ id: "t_refund", clauseId: "refund_rule", label: "Resolve dispute via refund", action: "refund_and_close", guard: E.eq(E.var("state"), E.int(2)), updates: { state: E.int(1) } }]
-        : []),
+      tr("fund", at(0), { state: E.int(1) }),
+      ...(wf.receipt ? [tr("issue_receipt", E.and(at(1), E.not(rcpt)), { hasReceipt: E.bool(true) })] : []),
+      tr("dispute", at(1), { state: E.int(2) }),
+      tr("close", wf.receipt ? E.and(at(1), rcpt) : at(1), { state: E.int(3) }),
+      ...(wf.refund ? [tr("refund", at(2), { state: E.int(wf.version === "v2" ? 5 : 4) })] : []),
+      tr("settle", at(4), { state: E.int(3), hasReceipt: E.bool(true) }),
     ];
-
     return {
-      id: wf.id,
-      mode: "bmc",
-      horizon: 6,
+      id: wf.id, mode: "bmc", horizon: 6,
       vars: [
-        { name: "state", type: "int", min: 0, max: 3, initial: 0, role: "state" },
+        { name: "state", type: "int", min: 0, max: 5, initial: 0, role: "state" },
         { name: "hasReceipt", type: "bool", initial: false, role: "state" },
       ],
-      clauses: [],
-      initialState: { state: 0, hasReceipt: false },
-      transitions,
+      clauses: [], initialState: { state: 0, hasReceipt: false }, transitions,
       outcomes: [{ id: "closed", varName: "state", label: "Escrow Closed" }],
-      goalExpr: E.eq(E.var("state"), E.int(3)),
-      requiredMilestones: [{ id: "receipt_mandatory", clauseId: "ms_receipt", label: "Receipt required before close", expr: E.eq(E.var("hasReceipt"), E.bool(true)) }],
+      goalExpr: at(3),
+      requiredMilestones: wf.receipt ? [{ id: "receipt_mandatory", clauseId: "ms_receipt", label: "Receipt before close", expr: rcpt }] : [],
+      unmodeled: known ? [] : [{ id: "version", reason: `Unrecognized escrow version "${String(wf.version)}"` }],
     };
   },
 
@@ -66,16 +44,15 @@ export const EscrowAdapter: DomainAdapter<EscrowWorkflow, string, { reachedClose
     return Array.isArray(witness) ? witness.map((w) => w.action) : [];
   },
 
-  replay(wf: EscrowWorkflow, steps: string[]) {
-    let state = 0;
-    let hasReceipt = false;
-    for (const s of steps) {
-      if (s === "fund" && state === 0) state = 1;
-      else if (s === "issue_receipt" && state === 1) hasReceipt = true;
-      else if (s === "open_dispute" && state === 1) state = 2;
-      else if (s === "refund_and_close" && state === 2 && wf.allowDisputeRefund) state = 1;
-      else if (s === "close" && state === 1 && (!wf.requireReceiptBeforeClose || hasReceipt)) state = 3;
+  replay(wf: EscrowWorkflow, steps: string[]): EscrowTrace {
+    const ts = EscrowAdapter.compileToIR(wf).transitions ?? [];
+    let s: Record<string, ScalarValue> = { state: 0, hasReceipt: false };
+    const ev = (e: Expr): ScalarValue => (e.op === "var" ? s[e.name] : (e as { value: ScalarValue }).value);
+    const ok = (e: Expr): boolean => (e.op === "and" ? e.args.every(ok) : e.op === "not" ? !ok(e.arg) : ev((e as BinOp).left) === ev((e as BinOp).right));
+    for (const a of steps) {
+      const t = ts.find((x) => x.action === a && ok(x.guard));
+      if (t) s = { ...s, ...Object.fromEntries(Object.entries(t.updates).map(([k, e]) => [k, ev(e)])) };
     }
-    return { reachedClosed: state === 3, steps };
+    return { reachedClosed: s.state === 3, steps };
   },
 };

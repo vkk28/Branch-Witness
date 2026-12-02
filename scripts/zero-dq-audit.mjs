@@ -104,7 +104,7 @@ record(
   "Cloudflare Pages <25 MiB gzipped Z3 WASM + COOP/COEP _headers",
   wasmHostingOk,
   wasmHostingOk
-    ? `z3-built.wasm.gz=${(fs.statSync(cryptGz).size / (1024 * 1024)).toFixed(2)} MB (<25 MiB) + COOP/COEP in both apps`
+    ? `z3-built.wasm.gz=${(fs.statSync(cryptGz).size / (1024 * 1024)).toFixed(2)} MiB (${(fs.statSync(cryptGz).size / 1e6).toFixed(2)} MB, ${fs.statSync(cryptGz).size.toLocaleString("en-US")} bytes; <25 MiB) + COOP/COEP in both apps`
     : "Missing dist wasm.gz or _headers"
 );
 

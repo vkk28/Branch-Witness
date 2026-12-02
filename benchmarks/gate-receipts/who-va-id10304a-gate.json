@@ -8,7 +8,7 @@
       "expected": "UNSAT",
       "actual": "UNSAT",
       "passed": true,
-      "solveMs": 168.59,
+      "solveMs": 210.83,
       "detail": "Defect eliminated: \"Id10304_a\" contradiction is no longer unsatisfiable"
     },
     {
@@ -17,16 +17,15 @@
       "expected": "SAT",
       "actual": "SAT",
       "passed": true,
-      "solveMs": 168.59,
-      "detail": "Z3 SAT (168.44 ms): minimized qualifying witness synthesized for \"Id10304_a\"",
+      "solveMs": 210.83,
+      "detail": "Z3 SAT (210.71 ms): minimized qualifying witness synthesized for \"Id10304_a\"",
       "witnessInputs": {
         "Id10013": "yes",
-        "Id10019": "female",
+        "Id10019": "undetermined",
         "Id10304": "yes",
-        "Id10313": "dk",
-        "Id10334": "other",
-        "ageInYears2": 50,
-        "isAdult": "1"
+        "Id10313": "yes",
+        "Id10314": "no",
+        "age_group": "adult"
       }
     },
     {
@@ -35,11 +34,11 @@
       "expected": "UNSAT",
       "actual": "UNSAT",
       "passed": true,
-      "solveMs": 164.84,
-      "detail": "Z3 UNSAT (164.84 ms): all 469/469 non-allowlisted outcomes proven mathematically unchanged",
+      "solveMs": 310.35,
+      "detail": "Z3 UNSAT (310.35 ms): all 469/469 non-allowlisted outcomes proven mathematically unchanged",
       "divergentOutcomeIds": []
     }
   ],
-  "totalSolveMs": 333.49,
+  "totalSolveMs": 521.23,
   "scopeSummary": "3-Check DAG Repair Gate (470 outcomes checked): ALL 3 PASSED"
 }

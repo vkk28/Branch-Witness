@@ -1,0 +1,13 @@
+{
+  "name": "rxeval-wasm",
+  "description": "WebAssembly bindings for milkway/rxeval (a1a6ffa3) with default regex feature",
+  "version": "0.1.2",
+  "license": "BSD-2-Clause",
+  "files": [
+    "rxeval_wasm_bg.wasm",
+    "rxeval_wasm.js",
+    "rxeval_wasm.d.ts"
+  ],
+  "main": "rxeval_wasm.js",
+  "types": "rxeval_wasm.d.ts"
+}

@@ -8,7 +8,7 @@
       "expected": "UNSAT",
       "actual": "UNSAT",
       "passed": true,
-      "solveMs": 356.81,
+      "solveMs": 218.68,
       "detail": "Z3 UNSAT: zero reachable soft-lock states within horizon K=10"
     },
     {
@@ -17,7 +17,7 @@
       "expected": "SAT",
       "actual": "SAT",
       "passed": true,
-      "solveMs": 356.81,
+      "solveMs": 218.68,
       "detail": "Z3 SAT: genuine qualifying path reaches Goal in 3 macro-steps",
       "witnessTrace": [
         {
@@ -76,10 +76,10 @@
       "expected": "UNSAT",
       "actual": "UNSAT",
       "passed": true,
-      "solveMs": 92.71,
-      "detail": "Z3 UNSAT (92.71 ms): all 1 required progression milestone(s) mathematically mandatory before Goal"
+      "solveMs": 66.1,
+      "detail": "Z3 UNSAT (66.1 ms): all 1 required progression milestone(s) mathematically mandatory before Goal"
     }
   ],
-  "totalSolveMs": 449.57,
+  "totalSolveMs": 284.82,
   "scopeSummary": "3-Check BMC Repair Gate (K=10): ALL 3 PASSED"
 }

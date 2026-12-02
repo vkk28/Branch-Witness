@@ -1,5 +1,5 @@
 {
-  "auditedAt": "2026-12-02T12:32:57.793Z",
+  "auditedAt": "2026-12-02T16:54:54.153Z",
   "allPassed": true,
   "passedCount": 10,
   "totalChecks": 10,
@@ -38,7 +38,7 @@
       "id": "DQ-06",
       "label": "Cloudflare Pages <25 MiB gzipped Z3 WASM + COOP/COEP _headers",
       "passed": true,
-      "detail": "z3-built.wasm.gz=8.53 MB (<25 MiB) + COOP/COEP in both apps"
+      "detail": "z3-built.wasm.gz=8.53 MiB (8.94 MB, 8,940,697 bytes; <25 MiB) + COOP/COEP in both apps"
     },
     {
       "id": "DQ-07",

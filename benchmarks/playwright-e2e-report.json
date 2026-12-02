@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-12-02T12:32:46.789Z",
+  "verifiedAt": "2026-12-02T16:26:23.990Z",
   "cryptLock": {
     "crossOriginIsolated": true,
     "room1DetectedDeadlock": true,
     "room1Has3RuneMus": true,
     "cheatRejectedOnCheck3": true,
     "kiroPatchPassedAll3": true,
-    "solveBadge": "281.4 ms local solve (post-load)",
+    "solveBadge": "279.7 ms local solve (post-load)",
     "pageErrors": []
   },
   "triageWitness": {
@@ -20,7 +20,7 @@
     "liveDualEngineSplitDetected": true,
     "whoPatchPassedAll3Checks": true,
     "flowchartLiveRuleToggleVerified": true,
-    "solveBadge": "MUS 12.67 ms · Diff 269.52 ms (post-load)",
+    "solveBadge": "MUS 24.29 ms · Diff 409.27 ms (post-load)",
     "pageErrors": []
   },
   "passed": true

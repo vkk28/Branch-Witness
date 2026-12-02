@@ -1,20 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Activity,
-  AlertTriangle,
-  BookOpen,
-  CheckCircle2,
-  FileSpreadsheet,
-  GitCompare,
-  Lock,
-  Play,
-  ShieldCheck,
-  Sliders,
-  Stethoscope,
-  Terminal,
-  Upload,
-  X,
-} from "lucide-react";
+import { ArrowLeftRight, BookOpen, Lock, Play, RotateCcw, ShieldCheck, Terminal, Upload, X } from "lucide-react";
 import {
   Z3WorkerClient,
   type BlindDiffResult,
@@ -46,6 +31,22 @@ interface LoadedWorkbookPair {
   bindCountBefore: number;
   bindCountAfter: number;
 }
+
+/** Owner-review patch shown as a unified diff (same content the gate verifies below). */
+const OWNER_REVIEW_DIFF: Array<{ kind: "meta" | "del" | "add"; text: string }> = [
+  {
+    kind: "meta",
+    text: `--- a/WHO_VA_2022_2_0.xml  (nodeset="/data/consented/illhistory/pregnancy_women/Id10304_a")`,
+  },
+  { kind: "meta", text: "+++ b/WHO_VA_2022_2_0_owner_review.xml" },
+  {
+    kind: "del",
+    text: `- relevant="selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"`,
+  },
+  { kind: "add", text: `+ relevant="selected( /data/consented/illhistory/pregnancy_women/Id10304 ,'yes')"` },
+];
+
+const WATCHED_ENGINE_FIELDS = ["Id10305", "Id10334", "Id10304_a"] as const;
 
 export const App: React.FC = () => {
   const workerClientRef = useRef<Z3WorkerClient | null>(null);
@@ -265,547 +266,728 @@ export const App: React.FC = () => {
 
   const primaryFinding = diffResult?.divergences[0] ?? null;
   const activeStep = WHO_3_STEP_BACKTRACK[activeStepIdx];
+  const splitSteps = new Set(dualReplay?.splits.map((sp) => sp.stepIndex) ?? []);
+
+  // Close the audit drawer with Escape
+  useEffect(() => {
+    if (!auditOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAuditOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [auditOpen]);
+
+  const solverStatus = wasmReady
+    ? { dot: "is-pos", text: "ready" }
+    : { dot: "is-pending", text: `loading ${wasmProgress.percent}%` };
 
   return (
-    <div className="shell">
-      {/* Clinical Editorial Header */}
-      <header className="header">
-        <div className="brand-mark">
-          <div className="brand-icon">
-            <Stethoscope size={22} />
-          </div>
-          <div>
-            <h1 className="font-editorial">TriageWitness</h1>
-            <p>
-              WHO 2022 Verbal Autopsy &amp; Clinical Triage Verifier · Same{" "}
-              <span className="font-mono" style={{ color: "#0f766e", fontWeight: 600 }}>
-                @branchwitness/core
-              </span>{" "}
-              Z3 WASM Skeleton (0 lines changed)
-            </p>
-          </div>
-        </div>
+    <>
+      <header className="masthead">
+        <div className="masthead-inner">
+          <div className="masthead-row">
+            <div>
+              <h1 className="wordmark-name">TriageWitness</h1>
+              <p className="wordmark-sub">
+                Formal verification for WHO 2022 Verbal Autopsy instruments and clinical triage protocols
+              </p>
+            </div>
 
-        <div className="header-actions">
-          <span className={`badge font-mono ${isolated ? "badge-emerald" : "badge-crimson"}`} data-testid="isolation-badge">
-            crossOriginIsolated: {String(isolated)}
-          </span>
-          {diffResult && (
-            <span className="badge badge-emerald font-mono" data-testid="solve-time-badge">
-              MUS {primaryFinding?.musAfter?.solveMs ?? 0} ms · Diff {diffResult.totalSolveMs} ms (post-load)
-            </span>
-          )}
-          <button className="btn" onClick={() => setAuditOpen(true)} data-testid="open-audit-btn">
-            <Terminal size={15} />
-            Formal Proof &amp; Engine Audit
-          </button>
+            <button className="btn" onClick={() => setAuditOpen(true)} data-testid="open-audit-btn">
+              <Terminal size={14} strokeWidth={1.75} />
+              Formal Proof &amp; Engine Audit
+            </button>
+          </div>
+
+          <div className="tabs-row">
+          <nav className="tabs" role="tablist" aria-label="Verification mode">
+            <button
+              className="tab"
+              role="tab"
+              aria-selected={activeTab === "who-va"}
+              onClick={() => setActiveTab("who-va")}
+              data-testid="tab-who-va"
+            >
+              WHO 2022 Verbal Autopsy
+              <span className="tab-meta">.xlsx / .xml</span>
+            </button>
+            <button
+              className="tab"
+              role="tab"
+              aria-selected={activeTab === "triage-map"}
+              onClick={() => setActiveTab("triage-map")}
+              data-testid="tab-triage-map"
+            >
+              Emergency Triage Flowchart
+              <span className="tab-meta">live rule editor</span>
+            </button>
+          </nav>
+
+          <dl className="runtime">
+            <div>
+              <dt>Z3 5.4.1 WASM</dt>
+              {diffResult ? (
+                <dd data-testid="solve-time-badge">
+                  <span className="dot is-pos" />
+                  MUS {primaryFinding?.musAfter?.solveMs ?? 0} ms · Diff {diffResult.totalSolveMs} ms (post-load)
+                </dd>
+              ) : (
+                <dd>
+                  <span className={`dot ${solverStatus.dot}`} />
+                  {solverStatus.text}
+                </dd>
+              )}
+            </div>
+            <div>
+              <dt>Isolation</dt>
+              <dd data-testid="isolation-badge">
+                <span className={`dot ${isolated ? "is-pos" : "is-neg"}`} />
+                crossOriginIsolated: {String(isolated)}
+              </dd>
+            </div>
+          </dl>
+          </div>
         </div>
       </header>
 
-      {/* Honest Cold-Load Progress Bar */}
+      {/* Honest cold-load progress: one-time solver download & decompression */}
       {!wasmReady && (
-        <div className="cold-load-bar" data-testid="wasm-loading-banner">
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem" }}>
-            <span>
-              <strong>One-Time Local WASM Load (8.53 MB z3-built.wasm.gz · Zero Cloud Uploads):</strong>{" "}
-              {wasmProgress.message}
-            </span>
-            <span className="font-mono">{wasmProgress.percent}%</span>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${wasmProgress.percent}%` }} />
+        <div className="loadline" data-testid="wasm-loading-banner" role="status">
+          <div className="loadline-inner">
+            <div className="loadline-text">
+              <span>
+                <strong>One-Time Local WASM Load (8.53 MiB (8.94 MB) z3-built.wasm.gz · Zero Cloud Uploads):</strong>{" "}
+                {wasmProgress.message}
+              </span>
+              <span className="mono">{wasmProgress.percent}%</span>
+            </div>
+            <div
+              className="progress-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={wasmProgress.percent}
+            >
+              <div className="progress-fill" style={{ width: `${wasmProgress.percent}%` }} />
+            </div>
           </div>
         </div>
       )}
 
-      {/* Dual Entry Mode Tabs */}
-      <div className="mode-tabs">
-        <button
-          className={`btn ${activeTab === "who-va" ? "btn-tab-active" : ""}`}
-          onClick={() => setActiveTab("who-va")}
-          data-testid="tab-who-va"
-        >
-          <FileSpreadsheet size={15} />
-          WHO 2022 Verbal Autopsy (.xlsx / .xml)
-        </button>
-        <button
-          className={`btn ${activeTab === "triage-map" ? "btn-tab-active" : ""}`}
-          onClick={() => setActiveTab("triage-map")}
-          data-testid="tab-triage-map"
-        >
-          <Sliders size={15} />
-          Interactive Emergency Triage Flowchart (Live Rule Editor)
-        </button>
-      </div>
-
-      {activeTab === "who-va" ? (
-        <>
-          {/* Hero Card: Preloaded WHO 2022 VA Pair + Dropzone + Primary CTA */}
-          <section className="card">
-            <div className="hero-strip">
+      <main className="doc">
+        {activeTab === "who-va" ? (
+          <>
+            {/* 01 — Instruments */}
+            <section className="sec">
+              <div className="sec-gutter">
+                <span className="sec-num">01</span>
+                <span className="sec-name">Instruments</span>
+              </div>
               <div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-                  <span className="badge badge-emerald font-mono">
-                    rxform 0.1.5 WASM: {workbookPair ? `${workbookPair.bindCountBefore}/${workbookPair.bindCountAfter} binds` : "compiling..."}
-                  </span>
-                  <span className="badge badge-amber font-mono" data-testid="random-control-badge">
-                    Random sampling: {randomControl.reachedV1}/{randomControl.trials} reached v1.1 vs. Z3 witness
-                  </span>
-                </div>
-                <h2 className="font-editorial" style={{ margin: "0 0 6px", fontSize: "1.65rem", fontWeight: 400 }}>
-                  Blind Differential Verification Across 470 Clinical Skip Rules
-                </h2>
-                <p style={{ margin: 0, fontSize: "0.86rem", color: "#556070", lineHeight: 1.55 }}>
+                <h2 className="h-display">Blind differential verification across 470 clinical skip rules</h2>
+                <p className="lede">
                   Compares two versions of an XLSForm instrument <strong>without supplying any target field</strong>.
-                  Runs 100% locally in WebAssembly—patient data and protocols never leave your browser.
+                  Every check runs locally in WebAssembly; form files and interview answers never leave this browser.
                 </p>
 
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14, alignItems: "center" }}>
+                <table className="table instruments">
+                  <thead>
+                    <tr>
+                      <th>Role</th>
+                      <th>Instrument</th>
+                      <th className="right">Binds</th>
+                      <th className="right">Compile · rxform 0.1.5 WASM</th>
+                      <th className="right">
+                        <span className="visually-hidden">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(
+                      [
+                        {
+                          slot: "before" as const,
+                          role: "Baseline",
+                          label: workbookPair?.beforeLabel,
+                          binds: workbookPair?.bindCountBefore,
+                          ms: workbookPair?.rxformBeforeMs,
+                        },
+                        {
+                          slot: "after" as const,
+                          role: "Updated",
+                          label: workbookPair?.afterLabel,
+                          binds: workbookPair?.bindCountAfter,
+                          ms: workbookPair?.rxformAfterMs,
+                        },
+                      ]
+                    ).map((row) => (
+                      <tr key={row.slot}>
+                        <td className="role">{row.role}</td>
+                        <td className="cell-title">{row.label ?? (loadingForms ? "Compiling…" : "Loading…")}</td>
+                        <td className="num">{row.binds ?? "—"}</td>
+                        <td className="num">{row.ms !== undefined ? `${row.ms} ms` : "—"}</td>
+                        <td className="right">
+                          <label className="link-btn">
+                            <Upload size={13} strokeWidth={1.75} />
+                            Replace
+                            <input
+                              type="file"
+                              accept=".xlsx,.xml"
+                              className="visually-hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) void handleFileUpload(row.slot, f);
+                              }}
+                            />
+                          </label>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="action-row">
                   <button
                     className="btn btn-primary"
                     disabled={!wasmReady || !workbookPair || runningDiff}
                     onClick={() => void handleFindAffectedInterviews()}
                     data-testid="find-affected-btn"
                   >
-                    <Play size={15} />
+                    <Play size={14} strokeWidth={2} />
                     {runningDiff ? "Running Z3 Blind Diff (470 binds)..." : "Find affected interviews"}
                   </button>
-                  {loadingForms && <span style={{ fontSize: "0.78rem", color: "#556070" }}>Compiling WHO .xlsx in rxform WASM...</span>}
+                  <span className="note">
+                    {loadingForms
+                      ? "Compiling WHO .xlsx in rxform WASM…"
+                      : !wasmReady
+                        ? "Waiting for the solver to finish loading."
+                        : "Accepts .xlsx or .xml. Z3 checks every modeled outcome; no target field is needed."}
+                  </span>
                 </div>
+
+                {/* External Clinical Validation Citation (DigitVA) */}
+                <aside className="sidenote" data-testid="digitva-citation">
+                  <div className="eyebrow">
+                    <BookOpen size={13} strokeWidth={1.75} />
+                    External clinical validation · DigitVA <code>digitva-13x</code>
+                  </div>
+                  BranchWitness reproduced a behavior change independently documented by DigitVA, which overrode WHO VA
+                  2022 v2.0&apos;s <code>Id10304_a</code> relevance back to <code>selected(Id10304, &apos;yes&apos;)</code>.
+                </aside>
               </div>
+            </section>
 
-              <div className="dropzone">
-                <div style={{ fontWeight: 600, color: "#1a1f29", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
-                  <Upload size={14} /> Loaded XLSForm / XForm Pair (or drop custom files):
+            {/* 02 — Finding */}
+            {diffResult && primaryFinding ? (
+              <section className="sec" data-testid="discovery-results">
+                <div className="sec-gutter">
+                  <span className="sec-num">02</span>
+                  <span className="sec-name">Finding</span>
                 </div>
-                <div style={{ display: "grid", gap: 7 }}>
-                  <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }}>
-                    <span>
-                      <strong>Baseline:</strong> {workbookPair?.beforeLabel ?? "Loading..."}
-                    </span>
-                    <input
-                      type="file"
-                      accept=".xlsx,.xml"
-                      style={{ display: "none" }}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) void handleFileUpload("before", f);
-                      }}
-                    />
-                    <span className="badge">Replace</span>
-                  </label>
-                  <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }}>
-                    <span>
-                      <strong>Updated:</strong> {workbookPair?.afterLabel ?? "Loading..."}
-                    </span>
-                    <input
-                      type="file"
-                      accept=".xlsx,.xml"
-                      style={{ display: "none" }}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) void handleFileUpload("after", f);
-                      }}
-                    />
-                    <span className="badge">Replace</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            {/* External Clinical Validation Citation (DigitVA) */}
-            <div className="citation-box" data-testid="digitva-citation">
-              <strong style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <BookOpen size={14} /> External Clinical Validation (DigitVA <code className="font-mono">digitva-13x</code>):
-              </strong>{" "}
-              BranchWitness automatically reproduced a behavior change independently documented by DigitVA, which
-              overrode WHO VA 2022 v2.0&apos;s <span className="font-mono">Id10304_a</span> relevance back to{" "}
-              <span className="font-mono">selected(Id10304, &apos;yes&apos;)</span>.
-            </div>
-          </section>
-
-          {/* Discovery Results: Side-by-Side Family Interview + 3-Clause Conflict Lock */}
-          {diffResult && primaryFinding && (
-            <section className="card" data-testid="discovery-results">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
                 <div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <span className="badge badge-crimson font-mono">{primaryFinding.verdict}</span>
-                    <span className="badge badge-emerald font-mono">
-                      {diffResult.provenUnchangedCount}/{diffResult.totalOutcomesChecked} binds unchanged · Scoped Z3 UNSAT
-                    </span>
-                  </div>
-                  <h3 className="font-editorial" style={{ margin: "8px 0 2px", fontSize: "1.45rem", fontWeight: 400 }}>
-                    Confirmed unreachable clinical follow-up: <span className="font-mono">{primaryFinding.outcomeId}</span>
-                  </h3>
-                  <p style={{ margin: 0, fontSize: "0.84rem", color: "#556070" }}>
-                    Question text: <em>&ldquo;{primaryFinding.label}&rdquo;</em>
-                  </p>
-                </div>
-                <div className="font-mono" style={{ fontSize: "0.78rem", color: "#556070" }}>
-                  Cone sliced: {primaryFinding.coneStats.originalVarCount} → {primaryFinding.coneStats.slicedVarCount} vars
-                </div>
-              </div>
+                  <span className="verdict is-neg" data-testid="finding-verdict-badge">
+                    {primaryFinding.kind === "BECAME_UNREACHABLE"
+                      ? `CONFIRMED_DIVERGENCE · BECAME_UNREACHABLE (${primaryFinding.verdict})`
+                      : primaryFinding.verdict}
+                  </span>
+                  <h2 className="h-section">
+                    Confirmed unreachable clinical follow-up: <span className="mono">{primaryFinding.outcomeId}</span>
+                  </h2>
+                  <p className="quote">&ldquo;{primaryFinding.label}&rdquo;</p>
 
-              {/* Side-by-Side Family Interview Replay (Domain-Respectful Copy!) */}
-              <div className="interview-grid">
-                <div className="interview-col asked">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                    <strong style={{ color: "#047857", fontSize: "0.9rem" }}>
-                      Replay a family interview — WHO 2022 v1.1
-                    </strong>
-                    <span className="badge badge-emerald">Id10304_a ASKED</span>
-                  </div>
-                  <p style={{ margin: "0 0 10px", fontSize: "0.78rem", color: "#556070" }}>
-                    Caregiver answering on behalf of a deceased 29-year-old woman (synthesized Z3 witness):
-                  </p>
-                  <div className="qa-row">
-                    <span>Respondent consent (<span className="font-mono">Id10013</span>)</span>
-                    <strong className="font-mono">yes</strong>
-                  </div>
-                  <div className="qa-row">
-                    <span>Deceased adult female (<span className="font-mono">isAdult=1, Id10019</span>)</span>
-                    <strong className="font-mono">female (29y)</strong>
-                  </div>
-                  <div className="qa-row">
-                    <span>Sharp abdominal pain in first 3 months (<span className="font-mono">Id10304</span>)</span>
-                    <strong className="font-mono">yes</strong>
-                  </div>
-                  <div className="qa-row" style={{ borderBottom: "none", paddingTop: 10 }}>
-                    <span style={{ fontWeight: 600, color: "#047857" }}>
-                      → Did she faint when she had sharp abdominal pain? (<span className="font-mono">Id10304_a</span>)
-                    </span>
-                    <span className="badge badge-emerald">VISIBLE</span>
-                  </div>
-                </div>
+                  <dl className="facts">
+                    <div>
+                      <dt>Other outcomes</dt>
+                      <dd>
+                        {diffResult.provenUnchangedCount}/{diffResult.totalOutcomesChecked} binds unchanged
+                        <small>Scoped Z3 UNSAT · modeled DAG</small>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Cone of influence</dt>
+                      <dd>
+                        {primaryFinding.coneStats.originalVarCount} → {primaryFinding.coneStats.slicedVarCount} vars
+                        <small>sliced before solving</small>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Diff solve</dt>
+                      <dd>
+                        {diffResult.totalSolveMs} ms
+                        <small>post-load, all outcomes</small>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Random-sampling control</dt>
+                      <dd data-testid="random-control-badge">
+                        {randomControl.reachedV1}/{randomControl.trials} reached v1.1
+                        <small>random interviews; Z3 finds a witness directly</small>
+                      </dd>
+                    </div>
+                  </dl>
 
-                <div className="interview-col locked">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                    <strong style={{ color: "#b91c1c", fontSize: "0.9rem" }}>
-                      Replay a family interview — WHO 2022 v2.0
-                    </strong>
-                    <span className="badge badge-crimson">LOCKED OUT (UNSAT)</span>
-                  </div>
-                  <p style={{ margin: "0 0 8px", fontSize: "0.78rem", color: "#556070" }}>
-                    In forward-fill interview order, no valid caregiver answer sequence can ever display{" "}
-                    <span className="font-mono">Id10304_a</span>:
-                  </p>
-
-                  {/* Crimson 3-Clause Conflict Lock (Deletion-Minimal MUS) */}
-                  {primaryFinding.musAfter && (
-                    <div className="mus-lock-box" data-testid="who-mus-card">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong style={{ color: "#991b1b", fontSize: "0.84rem", display: "flex", alignItems: "center", gap: 6 }}>
-                          <Lock size={14} /> {primaryFinding.musAfter.clauses.length}-Clause Conflict Lock (Deletion-Minimal MUS)
-                        </strong>
-                        <span className="font-mono" style={{ fontSize: "0.73rem", color: "#b91c1c" }}>
-                          {primaryFinding.musAfter.solveMs} ms
-                        </span>
-                      </div>
-                      {primaryFinding.musAfter.clauses.map((c, idx) => (
-                        <div key={c.id} className="mus-clause">
-                          <span className="clause-num">{idx + 1}</span>
-                          <div>
-                            <div style={{ fontWeight: 600, color: "#1a1f29" }}>{c.label}</div>
-                            <div className="font-mono" style={{ fontSize: "0.7rem", color: "#556070" }}>
-                              {c.id} · {c.sourceRef}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                      <p style={{ margin: "8px 0 0", fontSize: "0.75rem", color: "#991b1b", fontWeight: 500 }}>
-                        Dropping any single clause from this 3-clause core makes the question reachable again.
+                  {/* Side-by-side family interview replay */}
+                  <div className="compare">
+                    <div className="compare-col">
+                      <span className="verdict is-pos">Id10304_a ASKED</span>
+                      <h3 className="compare-title">Replay a family interview — WHO 2022 v1.1</h3>
+                      <p className="compare-sub">
+                        Caregiver answering on behalf of a deceased 29-year-old woman (synthesized Z3 witness):
                       </p>
+                      <dl className="qa">
+                        <div>
+                          <dt>
+                            Respondent consent (<code>Id10013</code>)
+                          </dt>
+                          <dd>yes</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            Deceased adult female (<code>isAdult=1, Id10019</code>)
+                          </dt>
+                          <dd>female (29y)</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            Sharp abdominal pain in first 3 months (<code>Id10304</code>)
+                          </dt>
+                          <dd>yes</dd>
+                        </div>
+                        <div className="qa-target">
+                          <dt>
+                            → Did she faint when she had sharp abdominal pain? (<code>Id10304_a</code>)
+                          </dt>
+                          <dd className="status is-pos">visible</dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    <div className="compare-col">
+                      <span className="verdict is-neg">LOCKED OUT (UNSAT)</span>
+                      <h3 className="compare-title">Replay a family interview — WHO 2022 v2.0</h3>
+                      <p className="compare-sub">
+                        In forward-fill interview order, no valid caregiver answer sequence can ever display{" "}
+                        <code>Id10304_a</code>:
+                      </p>
+
+                      {/* Deletion-minimal MUS */}
+                      {primaryFinding.musAfter && (
+                        <div className="core" data-testid="who-mus-card">
+                          <div className="core-head">
+                            <h4 className="core-title">
+                              <Lock size={13} strokeWidth={2} />
+                              {primaryFinding.musAfter.clauses.length}-Clause Conflict Lock (Deletion-Minimal MUS)
+                            </h4>
+                            <span className="note mono">{primaryFinding.musAfter.solveMs} ms post-load</span>
+                          </div>
+                          <ol className="core-list">
+                            {primaryFinding.musAfter.clauses.map((c, idx) => (
+                              <li key={c.id}>
+                                <span className="core-idx">{idx + 1}</span>
+                                <div>
+                                  <div className="core-label">{c.label}</div>
+                                  <div className="core-ref">
+                                    {c.id} · {c.sourceRef}
+                                  </div>
+                                </div>
+                              </li>
+                            ))}
+                          </ol>
+                          <p className="core-note">
+                            Dropping any single clause from this {primaryFinding.musAfter.clauses.length}-clause core
+                            makes the question reachable again.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className="sec is-empty">
+                <div className="sec-gutter">
+                  <span className="sec-num">02</span>
+                  <span className="sec-name">Finding</span>
+                </div>
+                <p className="empty-note">
+                  {runningDiff
+                    ? "Comparing every modeled outcome in Z3…"
+                    : "Not run yet. Find affected interviews to compare both instruments."}
+                </p>
+              </section>
+            )}
+
+            {/* 03 — Engine replay */}
+            {dualReplay ? (
+              <section className="sec" data-testid="dual-engine-scrubber">
+                <div className="sec-gutter">
+                  <span className="sec-num">03</span>
+                  <span className="sec-name">Engine replay</span>
+                </div>
+                <div>
+                  <span
+                    className={`verdict ${dualReplay.enginesAgree ? "is-pos" : "is-neg"}`}
+                    data-testid="engine-split-badge"
+                  >
+                    {dualReplay.verdict}:{" "}
+                    {dualReplay.enginesAgree ? "Engines agree" : "Live engine disagreement (2 engines diverge)"}
+                  </span>
+                  <h2 className="h-section">Three-step caregiver edit, replayed in two live engines</h2>
+                  <p className="lede">
+                    The same caregiver edit sequence runs in <code>@getodk/xforms-engine 1.1.1</code> (
+                    {dualReplay.traces[0].elapsedMs} ms) and <code>milkway/rxeval 0.1.2 WASM</code> (
+                    {dualReplay.traces[1].elapsedMs} ms), both in this browser.
+                  </p>
+
+                  <div className="stepper" role="group" aria-label="Replay step">
+                    {WHO_3_STEP_BACKTRACK.map((st, idx) => {
+                      const hasSplitHere = splitSteps.has(idx);
+                      return (
+                        <button
+                          key={st.label}
+                          className={`step ${hasSplitHere ? "has-split" : ""}`}
+                          aria-pressed={activeStepIdx === idx}
+                          onClick={() => setActiveStepIdx(idx)}
+                          data-testid={`scrubber-step-${idx + 1}`}
+                        >
+                          <div className="step-top">
+                            <span className="step-num">Step {idx + 1}</span>
+                            {hasSplitHere && <span className="step-flag">Split</span>}
+                          </div>
+                          <div className="step-label">{st.label.replace(/^Step \d+ — /, "")}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="step-desc">{activeStep.description}</p>
+
+                  <table className="table engine-table">
+                    <thead>
+                      <tr>
+                        <th>Question</th>
+                        <th>@getodk/xforms-engine 1.1.1 · effective state</th>
+                        <th>milkway/rxeval 0.1.2 WASM · stale instance state</th>
+                        <th className="right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {WATCHED_ENGINE_FIELDS.map((fid) => {
+                        const sA = dualReplay.traces[0].steps[activeStepIdx];
+                        const sB = dualReplay.traces[1].steps[activeStepIdx];
+                        const visA = sA.visible[fid];
+                        const visB = sB.visible[fid];
+                        const valA = String(sA.values[fid] || "(blank)");
+                        const valB = String(sB.values[fid] || "(blank)");
+                        const visDiff = visA !== visB;
+                        const valDiff = valA !== valB;
+                        const diverged = visDiff || valDiff;
+                        const cell = (vis: boolean | undefined, val: string) => (
+                          <>
+                            <span className={visDiff ? "delta" : undefined}>visible={String(vis)}</span>
+                            <span className="sep"> · </span>
+                            <span className={valDiff ? "delta" : undefined}>val={val}</span>
+                          </>
+                        );
+                        return (
+                          <tr key={fid} className={diverged ? "is-split" : undefined}>
+                            <td className="mono cell-title">{fid}</td>
+                            <td className="mono">{cell(visA, valA)}</td>
+                            <td className="mono">{cell(visB, valB)}</td>
+                            <td className="right">
+                              <span className={`result ${diverged ? "is-neg" : "is-pos"}`}>
+                                {diverged ? "ENGINE SPLIT" : "MATCH"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ) : (
+              <section className="sec is-empty">
+                <div className="sec-gutter">
+                  <span className="sec-num">03</span>
+                  <span className="sec-name">Engine replay</span>
+                </div>
+                <p className="empty-note">
+                  {runningSplit
+                    ? "Replaying the caregiver edit sequence in both engines…"
+                    : "Runs after the comparison: the same edit sequence in two independent XForm engines."}
+                </p>
+              </section>
+            )}
+
+            {/* 04 — Patch review */}
+            {diffResult ? (
+              <section className="sec" data-testid="kiro-patch-preview">
+                <div className="sec-gutter">
+                  <span className="sec-num">04</span>
+                  <span className="sec-name">Patch review</span>
+                </div>
+                <div>
+                  <div className="sec-head">
+                    <div>
+                      <span className="verdict is-accent">FOR CLINICAL OWNER REVIEW</span>
+                      <h2 className="h-section">Verified Kiro Patch Preview (For Owner Review)</h2>
+                      <p className="lede">
+                        Restores <code>Id10304_a</code> reachability (matching DigitVA&apos;s override) and proves across
+                        the 470-outcome modeled DAG (<code>Scoped Z3 UNSAT</code>) that all 469 other WHO 2022 VA binds
+                        remain unchanged.
+                      </p>
+                    </div>
+                    <button
+                      className="btn btn-primary"
+                      disabled={!wasmReady || runningGate}
+                      onClick={() => void handleVerifyOwnerReviewPatch()}
+                      data-testid="verify-who-patch-btn"
+                    >
+                      <ShieldCheck size={14} strokeWidth={2} />
+                      {runningGate ? "Running 3-Check Z3 Gate..." : "Run 3-Check Z3 Repair Gate"}
+                    </button>
+                  </div>
+
+                  <pre className="diff" aria-label="Proposed relevance change">
+                    {OWNER_REVIEW_DIFF.map((line, i) => (
+                      <span key={i} className={`diff-line diff-${line.kind}`}>
+                        {line.text}
+                      </span>
+                    ))}
+                  </pre>
+
+                  {patchGateResult && (
+                    <div className="gate" data-testid="who-gate-results">
+                      <div className="gate-summary">
+                        <span className={`verdict ${patchGateResult.passed ? "is-pos" : "is-neg"}`}>
+                          {patchGateResult.passed ? "ALL 3 Z3 CHECKS PASSED (UNSAT / SAT / UNSAT)" : "GATE REJECTED"}
+                        </span>
+                        <span className="note mono">{patchGateResult.totalSolveMs} ms total (post-load)</span>
+                      </div>
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th style={{ width: 40 }}>#</th>
+                            <th>Check</th>
+                            <th style={{ width: 90 }}>Expected</th>
+                            <th className="right" style={{ width: 120 }}>
+                              Result
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {patchGateResult.checks.map((c) => (
+                            <tr key={c.checkNumber}>
+                              <td className="mono">{c.checkNumber}</td>
+                              <td>
+                                <div className="cell-title">{c.name}</div>
+                                <div className="cell-detail">{c.detail}</div>
+                              </td>
+                              <td className="mono">{c.expected}</td>
+                              <td className="right">
+                                <span className={`result ${c.passed ? "is-pos" : "is-neg"}`}>
+                                  {c.passed ? "PASS" : "FAIL"} ({c.actual})
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </div>
-              </div>
-            </section>
-          )}
-
-          {/* Live 3-Step Dual-Engine Backtracking Scrubber */}
-          {dualReplay && (
-            <section className="card" data-testid="dual-engine-scrubber">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              </section>
+            ) : (
+              <section className="sec is-empty">
+                <div className="sec-gutter">
+                  <span className="sec-num">04</span>
+                  <span className="sec-name">Patch review</span>
+                </div>
+                <p className="empty-note">
+                  A proposed fix appears here for the clinical owner, with a 3-check Z3 repair gate.
+                </p>
+              </section>
+            )}
+          </>
+        ) : (
+          /* Emergency triage flowchart: live rule editor */
+          <section className="sec" data-testid="triage-flowchart-editor">
+            <div className="sec-gutter">
+              <span className="sec-num">01</span>
+              <span className="sec-name">Protocol</span>
+            </div>
+            <div>
+              <div className="sec-head">
                 <div>
-                  <span className={`badge font-mono ${dualReplay.enginesAgree ? "badge-emerald" : "badge-crimson"}`} data-testid="engine-split-badge">
-                    {dualReplay.verdict}: {dualReplay.enginesAgree ? "Engines agree" : "Live engine disagreement (2 engines diverge)"}
-                  </span>
-                  <h3 className="font-editorial" style={{ margin: "7px 0 2px", fontSize: "1.45rem", fontWeight: 400 }}>
-                    Live 3-Step Caregiver Edit / Backtracking Scrubber (2 Real Engines in Chrome)
-                  </h3>
-                  <p style={{ margin: 0, fontSize: "0.82rem", color: "#556070" }}>
-                    Replays the exact caregiver edit sequence live in both{" "}
-                    <span className="font-mono">@getodk/xforms-engine 1.1.1</span> ({dualReplay.traces[0].elapsedMs} ms) and{" "}
-                    <span className="font-mono">milkway/rxeval 0.1.2 WASM</span> ({dualReplay.traces[1].elapsedMs} ms).
+                  <span className="verdict">LIVE CLINICAL FLOWCHART SANDBOX</span>
+                  <h2 className="h-section">{triageFlow.name}</h2>
+                  <p className="lede">
+                    Click any skip-logic guard to flip <code>=</code> ↔ <code>!=</code>. Z3 re-proves reachability for
+                    every question and recomputes the deletion-minimal MUS, typically in under 25 ms (post-load).
                   </p>
                 </div>
-              </div>
-
-              <div className="step-tabs">
-                {WHO_3_STEP_BACKTRACK.map((st, idx) => {
-                  const hasSplitHere = dualReplay.splits.some((sp) => sp.stepIndex === idx);
-                  return (
-                    <button
-                      key={st.label}
-                      className={`step-tab ${activeStepIdx === idx ? (hasSplitHere ? "split" : "active") : ""}`}
-                      onClick={() => setActiveStepIdx(idx)}
-                      data-testid={`scrubber-step-${idx + 1}`}
-                    >
-                      <div style={{ fontWeight: 700, marginBottom: 3, display: "flex", justifyContent: "space-between" }}>
-                        <span>Step {idx + 1}</span>
-                        {hasSplitHere && <span style={{ color: "#b91c1c" }}>⚡ SPLIT</span>}
-                      </div>
-                      <div style={{ color: "#556070", fontSize: "0.75rem" }}>{st.label.replace(/^Step \d+ — /, "")}</div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <p style={{ margin: "4px 0 10px", fontSize: "0.82rem", color: "#334155" }}>{activeStep.description}</p>
-
-              <table className="engine-table">
-                <thead>
-                  <tr>
-                    <th>Clinical Question</th>
-                    <th>@getodk/xforms-engine 1.1.1 (Effective State)</th>
-                    <th>milkway/rxeval 0.1.2 WASM (Stale Instance State)</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {["Id10305", "Id10334", "Id10304_a"].map((fid) => {
-                    const sA = dualReplay.traces[0].steps[activeStepIdx];
-                    const sB = dualReplay.traces[1].steps[activeStepIdx];
-                    const visA = sA.visible[fid];
-                    const visB = sB.visible[fid];
-                    const valA = sA.values[fid] || "(blank)";
-                    const valB = sB.values[fid] || "(blank)";
-                    const diverged = visA !== visB || valA !== valB;
-                    return (
-                      <tr key={fid} style={{ background: diverged ? "#fef2f2" : undefined }}>
-                        <td className="font-mono" style={{ fontWeight: 600 }}>{fid}</td>
-                        <td className="font-mono">
-                          visible={String(visA)} · val=<strong>{valA}</strong>
-                        </td>
-                        <td className="font-mono">
-                          visible={String(visB)} · val=<strong>{valB}</strong>
-                        </td>
-                        <td>
-                          {diverged ? (
-                            <span className="badge badge-crimson">ENGINE SPLIT</span>
-                          ) : (
-                            <span className="badge badge-emerald">MATCH</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
-          )}
-
-          {/* Verified Kiro Patch Preview (For Owner Review) */}
-          {diffResult && (
-            <section className="card" data-testid="kiro-patch-preview">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                <div>
-                  <span className="badge badge-indigo font-mono">FOR CLINICAL OWNER REVIEW</span>
-                  <h3 className="font-editorial" style={{ margin: "7px 0 2px", fontSize: "1.45rem", fontWeight: 400 }}>
-                    Verified Kiro Patch Preview (For Owner Review)
-                  </h3>
-                  <p style={{ margin: 0, fontSize: "0.82rem", color: "#556070" }}>
-                    Restores <span className="font-mono">Id10304_a</span> reachability (matching DigitVA&apos;s override) and
-                    proves via Z3 <span className="font-mono">UNSAT</span> that all 469 other WHO 2022 VA binds stay
-                    mathematically untouched.
-                  </p>
-                </div>
-                <button
-                  className="btn btn-primary"
-                  disabled={!wasmReady || runningGate}
-                  onClick={() => void handleVerifyOwnerReviewPatch()}
-                  data-testid="verify-who-patch-btn"
-                >
-                  <ShieldCheck size={15} />
-                  {runningGate ? "Running 3-Check Z3 Gate..." : "Run 3-Check Z3 Repair Gate"}
+                <button className="btn" onClick={() => setTriageFlow(structuredClone(DEFAULT_EMERGENCY_TRIAGE_FLOW))}>
+                  <RotateCcw size={14} strokeWidth={1.75} />
+                  Reset Contradiction Demo
                 </button>
               </div>
 
-              <pre className="diff-code font-mono" style={{ marginTop: 12 }}>
-{`--- a/WHO_VA_2022_2_0.xml  (nodeset="/data/consented/illhistory/pregnancy_women/Id10304_a")
-+++ b/WHO_VA_2022_2_0_owner_review.xml
-- relevant="selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"
-+ relevant="selected( /data/consented/illhistory/pregnancy_women/Id10304 ,'yes')"`}
-              </pre>
-
-              {patchGateResult && (
-                <div style={{ marginTop: 12 }} data-testid="who-gate-results">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                    <span className={`badge font-mono ${patchGateResult.passed ? "badge-emerald" : "badge-crimson"}`}>
-                      {patchGateResult.passed
-                        ? "ALL 3 Z3 CHECKS PASSED (UNSAT / SAT / UNSAT)"
-                        : "GATE REJECTED"}
-                    </span>
-                    <span className="font-mono" style={{ fontSize: "0.75rem", color: "#556070" }}>
-                      {patchGateResult.totalSolveMs} ms total
-                    </span>
-                  </div>
-                  {patchGateResult.checks.map((c) => (
-                    <div
-                      key={c.checkNumber}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        padding: "8px 11px",
-                        borderRadius: 9,
-                        border: "1px solid #e2dfd7",
-                        background: c.passed ? "#f7fefb" : "#fef2f2",
-                        marginTop: 6,
-                        fontSize: "0.8rem",
-                      }}
+              <div className="flow-cols" aria-hidden="true">
+                <span />
+                <span>Question</span>
+                <span>Skip-logic guards</span>
+                <span>Reachability</span>
+              </div>
+              <ol className="flow" style={{ marginTop: 0 }}>
+                {triageFlow.nodes.map((node) => {
+                  const proof = flowProofs[node.id];
+                  const isDead = proof?.status === "UNSAT";
+                  return (
+                    <li
+                      key={node.id}
+                      className={`flow-row ${proof ? (isDead ? "is-unsat" : "is-sat") : ""} ${
+                        isDead && proof?.mus ? "has-mus" : ""
+                      }`}
+                      data-testid={`flow-node-${node.id}`}
                     >
-                      <div>
-                        <strong>Check {c.checkNumber}:</strong> {c.detail}
+                      <div className="flow-rail">
+                        <span className="flow-dot" />
                       </div>
-                      <span className={`badge font-mono ${c.passed ? "badge-emerald" : "badge-crimson"}`}>
-                        {c.passed ? "PASS" : "FAIL"} ({c.actual})
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-        </>
-      ) : (
-        /* Tab 2: Interactive Emergency Triage Visual Flowchart Live Editor */
-        <section className="card" data-testid="triage-flowchart-editor">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-            <div>
-              <span className="badge badge-amber font-mono">LIVE CLINICAL FLOWCHART SANDBOX</span>
-              <h2 className="font-editorial" style={{ margin: "6px 0 3px", fontSize: "1.6rem", fontWeight: 400 }}>
-                {triageFlow.name}
-              </h2>
-              <p style={{ margin: 0, fontSize: "0.83rem", color: "#556070" }}>
-                Click any skip-logic badge below to flip <span className="font-mono">=</span> ↔{" "}
-                <span className="font-mono">!=</span> live. Z3 WASM immediately re-proves reachability &amp; updates
-                the deletion-minimal MUS in &lt;25 ms!
-              </p>
-            </div>
-            <button
-              className="btn"
-              onClick={() => setTriageFlow(structuredClone(DEFAULT_EMERGENCY_TRIAGE_FLOW))}
-            >
-              Reset Contradiction Demo
-            </button>
-          </div>
 
-          <div className="flowchart-grid">
-            {triageFlow.nodes.map((node) => {
-              const proof = flowProofs[node.id];
-              const isDead = proof?.status === "UNSAT";
-              return (
-                <div
-                  key={node.id}
-                  className={`flow-node ${proof ? (isDead ? "unreachable" : "reachable") : ""}`}
-                  data-testid={`flow-node-${node.id}`}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                    <span className="badge font-mono">{node.section}</span>
-                    {proof && (
-                      <span className={`badge font-mono ${isDead ? "badge-crimson" : "badge-emerald"}`}>
-                        {isDead ? "UNSAT (LOCKED)" : `SAT (${proof.solveMs} ms)`}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontWeight: 700, fontSize: "0.88rem", marginBottom: 3 }}>{node.title}</div>
-                  <div style={{ fontSize: "0.78rem", color: "#556070", marginBottom: 10 }}>{node.question}</div>
+                      <div>
+                        <div className="flow-section">{node.section}</div>
+                        <h3 className="flow-title">{node.title}</h3>
+                        <p className="flow-question">{node.question}</p>
+                        <div className="flow-id">{node.id}</div>
+                      </div>
 
-                  <div style={{ fontSize: "0.73rem", fontWeight: 600, color: "#334155", marginBottom: 5 }}>
-                    Skip-Logic Guards (click to edit):
-                  </div>
-                  {node.conditions.length === 0 ? (
-                    <div className="font-mono" style={{ fontSize: "0.74rem", color: "#047857" }}>
-                      Always asked (entry intake)
-                    </div>
-                  ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                      {node.conditions.map((cond, cIdx) => (
-                        <button
-                          key={`${node.id}-${cIdx}`}
-                          className="btn font-mono"
-                          style={{ padding: "5px 9px", fontSize: "0.73rem", justifyContent: "space-between" }}
-                          onClick={() => toggleTriageRuleOp(node.id, cIdx)}
-                          data-testid={`toggle-rule-${node.id}-${cIdx}`}
-                        >
-                          <span>
-                            {cond.field} <strong>{cond.op === "eq" ? "=" : "!="}</strong> &apos;{cond.value}&apos;
-                          </span>
-                          <span style={{ color: "#0f766e" }}>Flip</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                      <div className="guards">
+                        {node.conditions.length === 0 ? (
+                          <span className="note">Always asked (entry intake)</span>
+                        ) : (
+                          node.conditions.map((cond, cIdx) => (
+                            <button
+                              key={`${node.id}-${cIdx}`}
+                              className="guard"
+                              onClick={() => toggleTriageRuleOp(node.id, cIdx)}
+                              title="Flip operator"
+                              data-testid={`toggle-rule-${node.id}-${cIdx}`}
+                            >
+                              <span>
+                                {cond.field} <span className="guard-op">{cond.op === "eq" ? "=" : "!="}</span>{" "}
+                                {`'${cond.value}'`}
+                              </span>
+                              <span className="guard-flip" aria-hidden="true">
+                                <ArrowLeftRight size={12} strokeWidth={2} />
+                              </span>
+                            </button>
+                          ))
+                        )}
+                      </div>
 
-                  {isDead && proof?.mus && (
-                    <div
-                      style={{
-                        marginTop: 10,
-                        padding: 8,
-                        borderRadius: 8,
-                        background: "#ffffff",
-                        border: "1px solid #fecaca",
-                        fontSize: "0.73rem",
-                      }}
-                    >
-                      <strong style={{ color: "#b91c1c" }}>MUS ({proof.mus.clauses.length} clauses):</strong>
-                      {proof.mus.clauses.map((mc) => (
-                        <div key={mc.id} style={{ marginTop: 3 }}>
-                          • {mc.label}
+                      <div className="flow-result">
+                        {proof ? (
+                          <>
+                            <span className={`result ${isDead ? "is-neg" : "is-pos"}`}>
+                              {isDead ? "UNSAT · locked" : `SAT (${proof.solveMs} ms post-load)`}
+                            </span>
+                            <span className="note">{isDead ? "Never asked" : "Reachable"}</span>
+                          </>
+                        ) : (
+                          <span className="note">{wasmReady ? "Checking…" : "Waiting for solver"}</span>
+                        )}
+                      </div>
+
+                      {isDead && proof?.mus && (
+                        <div className="flow-mus">
+                          <div className="flow-mus-title">MUS ({proof.mus.clauses.length} clauses)</div>
+                          <ul>
+                            {proof.mus.clauses.map((mc) => (
+                              <li key={mc.id}>{mc.label}</li>
+                            ))}
+                          </ul>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </section>
+        )}
+      </main>
 
-      {/* Layer 2 Slide-Over Audit Drawer */}
+      <footer className="colophon">
+        <p>
+          Built on <code>@branchwitness/core</code>, the same Z3 WASM skeleton that powers CryptLock (0 lines
+          changed). Timings marked post-load exclude the one-time 8.53 MiB (8.94 MB) solver download. Proof claims
+          are scoped to the modeled DAG of each instrument.
+        </p>
+      </footer>
+
+      {/* Audit drawer */}
       {auditOpen && (
         <div className="drawer-backdrop" onClick={() => setAuditOpen(false)}>
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()} data-testid="audit-drawer">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h2 className="font-editorial" style={{ margin: 0, fontSize: "1.55rem", fontWeight: 400 }}>
-                Formal Proof &amp; Engine Audit
-              </h2>
-              <button className="btn" onClick={() => setAuditOpen(false)}>
-                <X size={15} /> Close
+          <div
+            className="drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Formal Proof & Engine Audit"
+            onClick={(e) => e.stopPropagation()}
+            data-testid="audit-drawer"
+          >
+            <div className="drawer-head">
+              <h2 className="drawer-title">Formal Proof &amp; Engine Audit</h2>
+              <button className="btn btn-quiet" onClick={() => setAuditOpen(false)} autoFocus>
+                <X size={14} strokeWidth={1.75} /> Close
               </button>
             </div>
 
-            <pre className="diff-code font-mono">
-{`Skeleton Core:    @branchwitness/core (0 domain imports)
-Solver Engine:    z3-solver@5.4.1 Web Worker (z3-built.wasm.gz 8.53 MB)
-Cold Boot Time:   ${coldInitMs ? `${coldInitMs} ms` : "loading..."}
-Cross-Origin:     crossOriginIsolated = ${String(isolated)}
-XLSForm Compiler: milkway/rxform 0.1.5 WASM (06a3d46f + Section.required)
-                  v1.1: ${workbookPair?.rxformBeforeMs ?? "—"} ms (${workbookPair?.bindCountBefore ?? 0} binds)
-                  v2.0: ${workbookPair?.rxformAfterMs ?? "—"} ms (${workbookPair?.bindCountAfter ?? 0} binds)
-Live Engines:     @getodk/xforms-engine 1.1.1 + milkway/rxeval 0.1.2 WASM`}
-            </pre>
+            <div className="drawer-body">
+              <h3 className="drawer-h">Runtime</h3>
+              <dl className="kv">
+                <div>
+                  <dt>Skeleton core</dt>
+                  <dd>@branchwitness/core (0 domain imports)</dd>
+                </div>
+                <div>
+                  <dt>Solver engine</dt>
+                  <dd>z3-solver@5.4.1 Web Worker (z3-built.wasm.gz 8.53 MiB (8.94 MB))</dd>
+                </div>
+                <div>
+                  <dt>Cold boot</dt>
+                  <dd>{coldInitMs ? `${coldInitMs} ms (one-time)` : "loading..."}</dd>
+                </div>
+                <div>
+                  <dt>Cross-origin</dt>
+                  <dd>crossOriginIsolated = {String(isolated)}</dd>
+                </div>
+                <div>
+                  <dt>XLSForm compiler</dt>
+                  <dd>
+                    <span>milkway/rxform 0.1.5 WASM (06a3d46f + Section.required)</span>
+                    <span>
+                      v1.1: {workbookPair?.rxformBeforeMs ?? "—"} ms ({workbookPair?.bindCountBefore ?? 0} binds)
+                    </span>
+                    <span>
+                      v2.0: {workbookPair?.rxformAfterMs ?? "—"} ms ({workbookPair?.bindCountAfter ?? 0} binds)
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Live engines</dt>
+                  <dd>@getodk/xforms-engine 1.1.1 + milkway/rxeval 0.1.2 WASM</dd>
+                </div>
+              </dl>
 
-            <h4 style={{ margin: "14px 0 6px", fontSize: "0.84rem" }}>Latest Typed Proof Output</h4>
-            <pre className="diff-code font-mono">
-              {JSON.stringify({ diffResult, dualReplay, patchGateResult }, null, 2)}
-            </pre>
+              <h3 className="drawer-h">Latest typed proof output</h3>
+              <pre className="code">{JSON.stringify({ diffResult, dualReplay, patchGateResult }, null, 2)}</pre>
+            </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Prepares browser WASM assets & Cloudflare Pages COOP/COEP `_headers` for both standalone apps:
- *  - Compresses `z3-built.wasm` (39.2 MB) -> `z3-built.wasm.gz` (~9.05 MB, well under CF Pages 25 MiB limit)
+ *  - Compresses `z3-built.wasm` -> `z3-built.wasm.gz` (8.53 MiB (8.94 MB), 8,940,697 bytes; well under CF Pages 25 MiB limit)
  *  - Copies unbundled `z3-built.js` alongside `z3-built.wasm.gz`
  *  - Copies `rxform_wasm` and `rxeval_wasm` packages into `apps/triage-witness`
  *  - Copies WHO 2022 VA `.xlsx` fixtures into `apps/triage-witness/public/fixtures/`
@@ -29,7 +29,7 @@ const rawWasm = fs.readFileSync(z3WasmSrc);
 const gzWasm = zlib.gzipSync(rawWasm, { level: 9 });
 const rawMB = (rawWasm.length / (1024 * 1024)).toFixed(2);
 const gzMB = (gzWasm.length / (1024 * 1024)).toFixed(2);
-console.log(`z3-built.wasm: ${rawMB} MB raw -> ${gzMB} MB gzipped (< 25 MiB Cloudflare limit: ${gzWasm.length < 25 * 1024 * 1024})`);
+console.log(`z3-built.wasm: ${rawMB} MiB raw -> ${gzMB} MiB gzipped (< 25 MiB Cloudflare limit: ${gzWasm.length < 25 * 1024 * 1024})`);
 
 const headersContent = `/*
   Cross-Origin-Opener-Policy: same-origin

@@ -288,33 +288,39 @@ async function minimizeDagInputs(
   }
   solver.add(targetConstraint(registry));
 
-  const minimized: Record<string, ScalarValue> = {};
-  const pinnedDefaults = new Map<string, ScalarValue>();
+  const inputNames = inputVars.map((v) => v.name);
+  const pinDefault = (v: IRVar, defVal: ScalarValue) => {
+    const zv = registry.z3Vars.get(v.name)!;
+    return (zv as Arith).eq(encodeScalarForVar(ctx, registry, v.name, defVal) as Arith);
+  };
 
+  // Invariant: `current` is always a full model of (clauses + target + every pinned default).
+  // An input already at its default can then be pinned for free, and the final assignment is
+  // guaranteed satisfiable. Pinning a default without that invariant can return a witness that
+  // no model extends (an earlier reset may have relied on a later input staying non-default).
   for (const v of inputVars) {
     const defVal = defaultFor(v);
     if (current[v.name] === defVal) {
-      pinnedDefaults.set(v.name, defVal);
+      solver.add(pinDefault(v, defVal));
       continue;
     }
     solver.push();
-    for (const [k, dv] of pinnedDefaults.entries()) {
-      const zv = registry.z3Vars.get(k)!;
-      solver.add((zv as Arith).eq(encodeScalarForVar(ctx, registry, k, dv) as Arith));
-    }
-    const zv = registry.z3Vars.get(v.name)!;
-    solver.add((zv as Arith).eq(encodeScalarForVar(ctx, registry, v.name, defVal) as Arith));
+    solver.add(pinDefault(v, defVal));
     const status = await solver.check();
-    solver.pop();
-
     if (status === "sat") {
-      pinnedDefaults.set(v.name, defVal);
-      current[v.name] = defVal;
+      const next = decodeModel(solver.model(), registry, inputNames);
+      solver.pop();
+      solver.add(pinDefault(v, defVal));
+      for (const name of inputNames) current[name] = next[name];
     } else {
-      minimized[v.name] = current[v.name];
+      solver.pop();
     }
   }
 
+  const minimized: Record<string, ScalarValue> = {};
+  for (const v of inputVars) {
+    if (current[v.name] !== defaultFor(v)) minimized[v.name] = current[v.name];
+  }
   return minimized;
 }
 

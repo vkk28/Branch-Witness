@@ -29,5 +29,5 @@ These rules apply across every file, UI badge, CLI report, MCP response, and Kir
   - Kiroween theming (*Ghost Playtester*, *Soft-Lock Curse*, *3-Rune MUS Lock*, *Exorcise Deadlock*) belongs exclusively here.
 
 ## 3. Honest Performance & Cold-Load Framing
-- Label sub-100 ms timing badges accurately as **local solve & replay time after one-time WASM load** (9.05 MB `z3-built.wasm.gz`).
+- Label sub-100 ms timing badges accurately as **local solve & replay time after one-time WASM load** (8.53 MiB (8.94 MB), 8,940,697-byte `z3-built.wasm.gz`).
 - Always show an explicit download/decompression progress indicator on cold browser visit.

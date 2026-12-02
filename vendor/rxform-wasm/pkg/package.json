@@ -1,0 +1,17 @@
+{
+  "name": "rxform-wasm",
+  "type": "module",
+  "description": "WebAssembly bindings for patched milkway/rxform (06a3d46f + Section.required group-bind fix)",
+  "version": "0.1.5",
+  "license": "BSD-2-Clause",
+  "files": [
+    "rxform_wasm_bg.wasm",
+    "rxform_wasm.js",
+    "rxform_wasm.d.ts"
+  ],
+  "main": "rxform_wasm.js",
+  "types": "rxform_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
