@@ -25,6 +25,8 @@ import {
   discoverDagDivergences,
   disposeZ3,
   verifyRepairGate,
+  type Expr,
+  type ScalarValue,
   type StateWorkflowIR,
 } from "@branchwitness/core";
 import {
@@ -336,16 +338,149 @@ server.tool(
   }
 );
 
+function evalIRExpr(expr: Expr, env: Record<string, ScalarValue>): ScalarValue {
+  switch (expr.op) {
+    case "bool":
+    case "int":
+    case "str":
+      return expr.value;
+    case "var": {
+      const val = env[expr.name];
+      if (val === undefined) throw new Error(`Unbound state variable "${expr.name}" during replay`);
+      return val;
+    }
+    case "eq":
+      return evalIRExpr(expr.left, env) === evalIRExpr(expr.right, env);
+    case "neq":
+      return evalIRExpr(expr.left, env) !== evalIRExpr(expr.right, env);
+    case "lt":
+      return (evalIRExpr(expr.left, env) as number) < (evalIRExpr(expr.right, env) as number);
+    case "lte":
+      return (evalIRExpr(expr.left, env) as number) <= (evalIRExpr(expr.right, env) as number);
+    case "gt":
+      return (evalIRExpr(expr.left, env) as number) > (evalIRExpr(expr.right, env) as number);
+    case "gte":
+      return (evalIRExpr(expr.left, env) as number) >= (evalIRExpr(expr.right, env) as number);
+    case "and":
+      return expr.args.every((a) => evalIRExpr(a, env) === true);
+    case "or":
+      return expr.args.some((a) => evalIRExpr(a, env) === true);
+    case "not":
+      return evalIRExpr(expr.arg, env) !== true;
+    case "implies":
+      return evalIRExpr(expr.premise, env) !== true || evalIRExpr(expr.conclusion, env) === true;
+    case "ite":
+      return evalIRExpr(expr.cond, env) === true
+        ? evalIRExpr(expr.thenBranch, env)
+        : evalIRExpr(expr.elseBranch, env);
+    case "add":
+      return (evalIRExpr(expr.left, env) as number) + (evalIRExpr(expr.right, env) as number);
+    case "sub":
+      return (evalIRExpr(expr.left, env) as number) - (evalIRExpr(expr.right, env) as number);
+    case "inSet":
+      return expr.values.includes(evalIRExpr(expr.expr, env));
+  }
+}
+
+function replayBmcTrace(ir: StateWorkflowIR, artifactPath: string, kind: string, parsedSteps: unknown) {
+  const state: Record<string, ScalarValue> = {};
+  for (const v of ir.vars) {
+    if (ir.initialState && ir.initialState[v.name] !== undefined) {
+      state[v.name] = ir.initialState[v.name];
+    } else if (v.initial !== undefined) {
+      state[v.name] = v.initial;
+    } else if (v.type === "bool") {
+      state[v.name] = false;
+    } else if (v.type === "enum") {
+      state[v.name] = v.domain?.[0] ?? "";
+    } else {
+      state[v.name] = v.min ?? 0;
+    }
+  }
+
+  const transitions = ir.transitions ?? [];
+  const actions: string[] = Array.isArray(parsedSteps)
+    ? parsedSteps.map((s) => (typeof s === "string" ? s : String((s as { action?: unknown })?.action ?? "")))
+    : [];
+
+  const milestones = ir.requiredMilestones ?? [];
+  const seenAlongPath = new Set<string>();
+  const recordAlongPath = () => {
+    for (const ms of milestones) {
+      if (evalIRExpr(ms.expr, state) === true) seenAlongPath.add(ms.id);
+    }
+  };
+  recordAlongPath();
+
+  const applied: Array<{
+    step: number;
+    action: string;
+    ok: boolean;
+    reason?: string;
+    stateAfter: Record<string, ScalarValue>;
+  }> = [];
+
+  for (let i = 0; i < actions.length; i++) {
+    const act = actions[i];
+    const matching = transitions.filter((t) => t.action === act);
+    if (matching.length === 0) {
+      applied.push({ step: i, action: act, ok: false, reason: "unknown_action", stateAfter: { ...state } });
+      break;
+    }
+    const enabled = matching.find((t) => evalIRExpr(t.guard, state) === true);
+    if (!enabled) {
+      applied.push({
+        step: i,
+        action: act,
+        ok: false,
+        reason: `guard_unsatisfied (${matching[0].label})`,
+        stateAfter: { ...state },
+      });
+      break;
+    }
+    // Evaluate all RHS expressions against pre-step state before mutating
+    const nextEntries: Array<[string, ScalarValue]> = Object.entries(enabled.updates).map(([k, expr]) => [
+      k,
+      evalIRExpr(expr, state),
+    ]);
+    for (const [k, val] of nextEntries) {
+      state[k] = val;
+    }
+    recordAlongPath();
+    applied.push({ step: i, action: act, ok: true, stateAfter: { ...state } });
+  }
+
+  const allValid = applied.length === actions.length && applied.every((a) => a.ok);
+  const goalReached = ir.goalExpr ? evalIRExpr(ir.goalExpr, state) === true : null;
+  const milestoneResults = milestones.map((ms) => ({
+    id: ms.id,
+    label: ms.label,
+    satisfied: ms.timing === "along_path" ? seenAlongPath.has(ms.id) : evalIRExpr(ms.expr, state) === true,
+  }));
+
+  return {
+    artifact: artifactPath,
+    kind,
+    guardsChecked: true,
+    replayedSteps: applied.length,
+    valid: allValid,
+    goalReached,
+    milestones: milestoneResults,
+    finalState: state,
+    steps: applied,
+  };
+}
+
 // Tool 4: replay_witness
 server.tool(
   "replay_witness",
-  "Concretely replays a synthesized witness trajectory or input assignment outside the solver. Dungeon rooms re-apply the compiled transition updates; XForm XML/XLSX witnesses are evaluated in the real milkway/rxeval 0.1.2 WASM engine, returning evaluated relevance and values.",
+  "Concretely replays a synthesized witness trajectory or input assignment outside the solver. Dungeon / BMC workflows check every transition guard and evaluate all state updates step-by-step (reporting goalReached and milestone satisfaction); XForm XML/XLSX witnesses are evaluated in the real milkway/rxeval 0.1.2 WASM engine, returning evaluated relevance and values.",
   {
-    artifactPath: z.string().describe("Path to dungeon room JSON or XForm XML/XLSX"),
+    artifactPath: z.string().describe("Path to dungeon room JSON, BMC StateWorkflowIR JSON, or XForm XML/XLSX"),
     stepsJson: z
       .string()
       .describe(
-        "Dungeon: JSON array of macro actions. XForm: { field: value } witness map or array of { label, sets } steps; fields may be short names (Id10013) or full nodeset paths."
+        "Dungeon/BMC: JSON array of macro actions. XForm: { field: value } witness map or array of { label, sets } steps; fields may be short names (Id10013) or full nodeset paths."
       ),
     targetOutcomeId: z.string().optional().describe("XForm only: field whose evaluated relevance is reported as `target`"),
     watchFields: z.array(z.string()).optional().describe("XForm only: extra fields to report relevance and values for"),
@@ -354,51 +489,10 @@ server.tool(
     const loaded = loadArtifactToIR(artifactPath);
     const parsedSteps = JSON.parse(stepsJson);
 
-    if (loaded.kind === "dungeon") {
-      // Replay macro actions against the compiled BMC transition graph concretely
-      const ir = loaded.ir;
-      const state: Record<string, unknown> = { ...(ir.initialState ?? {}) };
-      const transitions = ir.transitions ?? [];
-      const trByAction = new Map(transitions.map((t) => [t.action, t]));
-      const actions: string[] = Array.isArray(parsedSteps)
-        ? parsedSteps.map((s) => (typeof s === "string" ? s : String(s.action ?? "")))
-        : [];
-      const applied: Array<{ step: number; action: string; ok: boolean; stateAfter: Record<string, unknown> }> = [];
-
-      for (let i = 0; i < actions.length; i++) {
-        const act = actions[i];
-        const tr = trByAction.get(act);
-        if (!tr) {
-          applied.push({ step: i, action: act, ok: false, stateAfter: { ...state } });
-          break;
-        }
-        // Apply deterministic state updates for concrete trace confirmation
-        for (const [k, expr] of Object.entries(tr.updates)) {
-          if (expr.op === "bool" || expr.op === "int" || expr.op === "str") {
-            state[k] = expr.value;
-          }
-        }
-        applied.push({ step: i, action: act, ok: true, stateAfter: { ...state } });
-      }
-      const allValid = applied.length === actions.length && applied.every((a) => a.ok);
+    if (loaded.kind === "dungeon" || (loaded.kind === "ir" && loaded.ir.mode === "bmc")) {
+      const result = replayBmcTrace(loaded.ir, loaded.path, loaded.kind, parsedSteps);
       return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                artifact: loaded.path,
-                kind: "dungeon",
-                replayedSteps: applied.length,
-                valid: allValid,
-                finalState: state,
-                steps: applied,
-              },
-              null,
-              2
-            ),
-          },
-        ],
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
       };
     }
 
@@ -417,7 +511,7 @@ server.tool(
     }
 
     throw new Error(
-      `replay_witness supports dungeon rooms and XForm XML/XLSX artifacts; got kind "${loaded.kind}".`
+      `replay_witness supports dungeon rooms, BMC StateWorkflowIR JSON, and XForm XML/XLSX artifacts; got kind "${loaded.kind}".`
     );
   }
 );

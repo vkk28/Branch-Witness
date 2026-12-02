@@ -207,8 +207,41 @@ export const ROOM_3_VERIFIED_SANCTUM: DungeonRoomSpec = {
   horizon: 8,
 };
 
+/**
+ * Room 4 — The Crumbling Bridge Trap (Stateful Tile-Mutation Soft-Lock!)
+ * Matches `src/presets/room2-bridge-trap.json`: crossing the crumbling bridge before
+ * pulling the lever collapses the bridge into an impassable chasm, stranding the player
+ * on the east side with the lever permanently unreachable and the Exit Gate locked.
+ */
+export const ROOM_4_CRUMBLING_BRIDGE: DungeonRoomSpec = {
+  id: "cryptlock-room2-bridge-trap",
+  name: "Room 4 — The Crumbling Bridge Trap",
+  subtitle: "CONFIRMED_DEADLOCK (Stateful Bridge Collapse + 3-Rune MUS)",
+  description:
+    "Crossing the one-use Crumbling Bridge before pulling the Lever collapses it into an impassable chasm—trapping the player on the east side while the Exit Gate stays locked.",
+  ...parseAsciiRoom([
+    "############",
+    "#L.S.~.R.DE#",
+    "############",
+  ]),
+  exitGateRequires: {
+    ironKey: false,
+    lever: true,
+    relic: true,
+  },
+  requiredMilestones: [
+    {
+      id: "altar_relic_required",
+      label: "Altar Relic must be collected before reaching Exit",
+      varName: "hasRelic",
+    },
+  ],
+  horizon: 8,
+};
+
 export const CRYPTLOCK_PRESETS: DungeonRoomSpec[] = [
   ROOM_1_SOFTLOCK,
   ROOM_2_IMPOSSIBLE_CYCLE,
   ROOM_3_VERIFIED_SANCTUM,
+  ROOM_4_CRUMBLING_BRIDGE,
 ];

@@ -545,6 +545,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
         cursor: editMode ? "crosshair" : "default",
       }}
       data-testid="cryptlock-canvas"
+      data-ghost-tiles={ghostPath.length}
     />
   );
 };

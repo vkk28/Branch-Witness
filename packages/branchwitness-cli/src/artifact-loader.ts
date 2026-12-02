@@ -9,6 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileCalculatedBinds } from "./xform-calculate.js";
@@ -39,10 +40,34 @@ export interface LoadedArtifact {
   xml?: string;
 }
 
+interface RxFormNodeModule {
+  convert_xlsform_bytes(bytes: Uint8Array, fallbackName: string): string;
+  rxform_version(): string;
+}
+
+let cachedRxFormNode: RxFormNodeModule | null = null;
+
+function loadRxFormNode(): RxFormNodeModule | null {
+  if (cachedRxFormNode) return cachedRxFormNode;
+  const wasmNodePath = path.join(REPO_ROOT, "vendor/rxform-wasm/pkg-node/rxform_wasm.js");
+  if (!fs.existsSync(wasmNodePath)) return null;
+  const require = createRequire(import.meta.url);
+  cachedRxFormNode = require(wasmNodePath) as RxFormNodeModule;
+  return cachedRxFormNode;
+}
+
 export function convertXlsxToXmlViaRxform(xlsxPath: string): string {
+  const rxformWasm = loadRxFormNode();
+  if (rxformWasm) {
+    const bytes = new Uint8Array(fs.readFileSync(xlsxPath));
+    const fallbackName = path.basename(xlsxPath, path.extname(xlsxPath));
+    return rxformWasm.convert_xlsform_bytes(bytes, fallbackName);
+  }
   const rxformBin = path.join(REPO_ROOT, "vendor/rxform/target/release/rxform");
   if (!fs.existsSync(rxformBin)) {
-    throw new Error(`rxform release binary not found at ${rxformBin}`);
+    throw new Error(
+      `rxform converter not found (checked vendor/rxform-wasm/pkg-node/rxform_wasm.js and ${rxformBin})`
+    );
   }
   return execFileSync(rxformBin, ["--stdout", xlsxPath], {
     encoding: "utf8",

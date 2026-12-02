@@ -186,13 +186,19 @@ export function applyCardinalStep(
   return { next, moved: true, event };
 }
 
+interface BfsFloorOptions {
+  allowTargetTile: boolean;
+  allowKeyTransit: boolean;
+  allowOneWayTransit: boolean;
+  allowRelicTransit: boolean;
+}
+
 function bfsFloorPath(
   room: DungeonRoomSpec,
   state: CryptEngineState,
   from: GridCoord,
   to: GridCoord,
-  allowTargetTile: boolean,
-  allowKeyTransit: boolean
+  opts: BfsFloorOptions
 ): GridCoord[] | null {
   if (from.x === to.x && from.y === to.y) return [from];
   const queue: Array<{ pos: GridCoord; path: GridCoord[] }> = [{ pos: from, path: [from] }];
@@ -215,19 +221,21 @@ function bfsFloorPath(
       const t = tileAt(room, nx, ny);
       if (t === "wall") continue;
 
-      // Prefer non-mutating open tiles; optionally allow transiting key tiles when they sit on the only corridor
-      // (still never accidentally stepping on Altar Relic or Lever unless explicitly targeted).
+      // Prefer non-mutating open tiles; fall back progressively when an item or
+      // one-way gate lies directly on the only connecting corridor. Lever is never
+      // passively transited because stepping on it toggles leverOn.
       const walkablePassive =
         t === "floor" ||
         t === "start" ||
-        (t === "iron_key" && (state.hasIronKey || allowKeyTransit)) ||
-        (t === "brass_key" && (state.hasBrassKey || allowKeyTransit)) ||
-        (t === "relic" && state.hasRelic) ||
+        (t === "iron_key" && (state.hasIronKey || opts.allowKeyTransit)) ||
+        (t === "brass_key" && (state.hasBrassKey || opts.allowKeyTransit)) ||
+        (t === "relic" && (state.hasRelic || opts.allowRelicTransit)) ||
+        ((t === "bone_gate_east" || t === "bone_gate_south") && opts.allowOneWayTransit) ||
         (t === "exit_gate" && canUnlockExitGate(room, state)) ||
         (t === "brass_door" && state.hasBrassKey);
 
       if (!isGoal && !walkablePassive) continue;
-      if (isGoal && !allowTargetTile && !walkablePassive) continue;
+      if (isGoal && !opts.allowTargetTile && !walkablePassive) continue;
 
       const stepCheck = canStepCardinal(room, state, pos, { x: nx, y: ny });
       if (!stepCheck.ok) continue;
@@ -243,20 +251,49 @@ function bfsFloorPath(
 
 /**
  * Fast BFS/A* tile pathfinder inside open floor tiles (for expanding macro-steps to exact tiles).
- * First attempts a strictly non-mutating corridor; if a key tile sits directly in the doorway
- * (e.g. room1-naive-cheat's corridor to Exit), falls back to transiting key tiles while still
- * preserving uncollected Relic/Lever avoidance.
+ * First attempts a strictly non-mutating corridor, then progressively relaxes transit across
+ * key tiles, directional bone gates, and (only when explicitly authorized by the trace)
+ * relic tiles sitting inside a single-tile choke point.
  */
 export function findFloorPath(
   room: DungeonRoomSpec,
   state: CryptEngineState,
   from: GridCoord,
   to: GridCoord,
-  allowTargetTile = true
+  allowTargetTile = true,
+  transitPolicy?: { allowRelicTransit?: boolean; allowOneWayTransit?: boolean }
 ): GridCoord[] | null {
+  const allowOneWay = transitPolicy?.allowOneWayTransit ?? true;
+  const allowRelic = transitPolicy?.allowRelicTransit ?? false;
   return (
-    bfsFloorPath(room, state, from, to, allowTargetTile, false) ??
-    bfsFloorPath(room, state, from, to, allowTargetTile, true)
+    bfsFloorPath(room, state, from, to, {
+      allowTargetTile,
+      allowKeyTransit: false,
+      allowOneWayTransit: false,
+      allowRelicTransit: false,
+    }) ??
+    bfsFloorPath(room, state, from, to, {
+      allowTargetTile,
+      allowKeyTransit: true,
+      allowOneWayTransit: false,
+      allowRelicTransit: false,
+    }) ??
+    (allowOneWay
+      ? bfsFloorPath(room, state, from, to, {
+          allowTargetTile,
+          allowKeyTransit: true,
+          allowOneWayTransit: true,
+          allowRelicTransit: false,
+        })
+      : null) ??
+    (allowRelic
+      ? bfsFloorPath(room, state, from, to, {
+          allowTargetTile,
+          allowKeyTransit: true,
+          allowOneWayTransit: allowOneWay,
+          allowRelicTransit: true,
+        })
+      : null)
   );
 }
 
@@ -274,10 +311,36 @@ export function replayMacroActions(
   const allTilePositions: GridCoord[] = [{ ...state.pos }];
   let valid = true;
 
+  // Only allow transiting an uncollected Altar Relic tile if the trace itself plans to claim it.
+  // Anti-cheat bypass counterexamples never include claim_altar_relic, so relic avoidance remains strict.
+  const plansRelic = macroTargets.some((m) => m.action === "claim_altar_relic");
+
   for (let i = 0; i < macroTargets.length; i++) {
     const mt = macroTargets[i];
     const startPos = { ...state.pos };
-    const path = findFloorPath(room, state, state.pos, mt.targetCoord, true);
+
+    // If a monotonic pickup was already collected along an earlier corridor, record it cleanly
+    // without an artificial detour back to an already-empty tile.
+    if (
+      (mt.action === "claim_altar_relic" && state.hasRelic) ||
+      (mt.action === "pickup_iron_key" && state.hasIronKey) ||
+      (mt.action === "pickup_brass_key" && state.hasBrassKey)
+    ) {
+      steps.push({
+        stepIndex: i,
+        action: mt.action,
+        from: startPos,
+        to: startPos,
+        pathTiles: [startPos],
+        event: `${mt.action} (collected in transit)`,
+      });
+      continue;
+    }
+
+    const path = findFloorPath(room, state, state.pos, mt.targetCoord, true, {
+      allowRelicTransit: plansRelic,
+      allowOneWayTransit: true,
+    });
     if (!path) {
       valid = false;
       break;

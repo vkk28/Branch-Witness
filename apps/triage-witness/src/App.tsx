@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ArrowLeftRight,
   BookOpen,
+  ExternalLink,
   GitCompare,
   Lock,
   Play,
@@ -603,10 +604,24 @@ export const App: React.FC = () => {
               </p>
             </div>
 
-            <button className="btn" onClick={() => setAuditOpen(true)} data-testid="open-audit-btn">
-              <Terminal size={14} strokeWidth={1.75} />
-              Formal Proof &amp; Engine Audit
-            </button>
+            <div className="masthead-actions">
+              <a
+                className="btn sister-link"
+                href="https://branchwitness-crypt-lock.vercel.app"
+                target="_blank"
+                rel="noreferrer"
+                title="Open sister app CryptLock — powered by the same @branchwitness/core Z3 WASM skeleton"
+                data-testid="sister-app-link"
+              >
+                <span className="sister-core">@branchwitness/core</span>
+                <span>CryptLock</span>
+                <ExternalLink size={12} strokeWidth={1.75} />
+              </a>
+              <button className="btn" onClick={() => setAuditOpen(true)} data-testid="open-audit-btn">
+                <Terminal size={14} strokeWidth={1.75} />
+                Formal Proof &amp; Engine Audit
+              </button>
+            </div>
           </div>
 
           <div className="tabs-row">
@@ -821,6 +836,13 @@ export const App: React.FC = () => {
                     Confirmed unreachable clinical follow-up: <span className="mono">{primaryFinding.outcomeId}</span>
                   </h2>
                   <p className="quote">&ldquo;{primaryFinding.label}&rdquo;</p>
+
+                  <p className="plain-english" data-testid="plain-english-summary">
+                    <strong>In plain English:</strong>{" "}
+                    {primaryFinding.kind === "BECAME_UNREACHABLE" && primaryFinding.musAfter?.clauses.length
+                      ? `In the updated instrument, ${primaryFinding.musAfter.clauses.length} skip-logic rules contradict each other (${primaryFinding.musAfter.clauses.map((c) => c.label).join("; ")}), so interviewers following forward-fill order can never reach ${primaryFinding.outcomeId} — while Z3 proves ${diffResult.provenUnchangedCount} of ${diffResult.totalOutcomesChecked} modeled questions behave identically.`
+                      : `At least one valid interview answer combination behaves differently on ${primaryFinding.outcomeId} between the baseline and updated instruments, while Z3 proves ${diffResult.provenUnchangedCount} of ${diffResult.totalOutcomesChecked} modeled questions behave identically.`}
+                  </p>
 
                   <dl className="facts">
                     <div>

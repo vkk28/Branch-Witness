@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Ghost, Pencil, RotateCcw, ShieldAlert, Terminal, Volume2, VolumeX, X } from "lucide-react";
+import { CheckCircle2, ExternalLink, Ghost, Pencil, RotateCcw, ShieldAlert, Terminal, Volume2, VolumeX, X } from "lucide-react";
 import {
   Z3WorkerClient,
   type BmcDeadlockResult,
@@ -226,6 +226,7 @@ export const App: React.FC = () => {
     setPlayerState(createInitialEngineState(cloned));
     setGhostPath([]);
     setGhostPlaying(false);
+    setDeadlockResult(null);
     setGateResult(null);
     setStatusLog(`Loaded ${spec.name}.`);
     if (wasmReady) {
@@ -264,13 +265,14 @@ export const App: React.FC = () => {
     setActivePresetId(target.id);
     setGateVariant(variant);
     setPlayerState(createInitialEngineState(cloned));
+    setGhostPath([]);
+    setGhostPlaying(false);
+    setGateResult(null);
     setSolving(true);
     try {
       const { ir } = compileDungeonWithMeta(cloned);
       const gate = await client.verifyRepairGate({ mode: "bmc", patchedIR: ir });
-      setGateResult(gate);
       const dl = await client.checkBmcDeadlocksAndMus(ir);
-      setDeadlockResult(dl);
 
       if (!gate.passed && gate.checks[2].witnessTrace) {
         // Animate the Door-Deleting Cheat bypass trace in crimson/cyan!
@@ -278,6 +280,8 @@ export const App: React.FC = () => {
           cloned,
           CryptLockAdapter.extractInputSteps(gate.checks[2].witnessTrace, ir)
         );
+        setGateResult(gate);
+        setDeadlockResult(dl);
         setGhostColor(TRACE_STYLES.cheat.color);
         setGhostPath(concrete.allTilePositions);
         setGhostPlaying(true);
@@ -290,13 +294,20 @@ export const App: React.FC = () => {
           cloned,
           CryptLockAdapter.extractInputSteps(gate.checks[1].witnessTrace, ir)
         );
+        setGateResult(gate);
+        setDeadlockResult(dl);
         setGhostColor(TRACE_STYLES.solution.color);
         setGhostPath(concrete.allTilePositions);
         setGhostPlaying(true);
         cryptAudio.playSpectralProof(true);
         setStatusLog(
-          `ALL 3 Z3 GATE CHECKS PASSED (UNSAT / SAT / UNSAT, BMC K=${ir.horizon}): surgical return arch approved & Altar Relic mathematically mandatory across checked paths!`
+          concrete.valid && concrete.allTilePositions.length > 1
+            ? `ALL 3 Z3 GATE CHECKS PASSED (UNSAT / SAT / UNSAT, BMC K=${ir.horizon}): Ghost Playtester walked honest solution in ${concrete.allTilePositions.length - 1} moves with Altar Relic mandatory across checked paths!`
+            : `ALL 3 Z3 GATE CHECKS PASSED (UNSAT / SAT / UNSAT, BMC K=${ir.horizon}): surgical return arch approved & Altar Relic mathematically mandatory across checked paths!`
         );
+      } else {
+        setGateResult(gate);
+        setDeadlockResult(dl);
       }
     } finally {
       setSolving(false);
@@ -328,17 +339,28 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [auditOpen]);
 
-  const isSafe = deadlockResult?.verdict === "PROVEN_SAFE_SCOPED";
+  const specViolated = Boolean(gateResult && !gateResult.passed && gateResult.verdict === "CONFIRMED_SPEC_VIOLATION");
+  const isSafe = !specViolated && deadlockResult?.verdict === "PROVEN_SAFE_SCOPED";
   const verdictTone = !deadlockResult ? "is-pending" : isSafe ? "is-pos" : "is-neg";
-  const verdictTitle = !deadlockResult
-    ? "No result yet"
+  const verdictBadgeText = specViolated
+    ? "CONFIRMED_SPEC_VIOLATION · Anti-Cheat Gate Rejected"
     : isSafe
-      ? "Verified across all checked paths"
-      : deadlockResult.verdict === "UNKNOWN_UNMODELED"
-        ? "Outside the modeled scope"
-        : deadlockResult.deadlockKind === "UNREACHABLE_GOAL"
-          ? "Confirmed unreachable Exit (Impossible cycle)"
-          : "Confirmed trap / soft-lock curse";
+      ? "PROVEN_SAFE_SCOPED · Scoped Z3 UNSAT"
+      : deadlockResult?.verdict ?? (wasmReady ? "SOLVING..." : "AWAITING SOLVER");
+  const verdictTitle = specViolated
+    ? "0 soft-locks, but violates Check 3 — Altar Relic bypassed"
+    : !deadlockResult
+      ? "No result yet"
+      : isSafe
+        ? "Verified across all checked paths"
+        : deadlockResult.verdict === "UNKNOWN_UNMODELED"
+          ? "Outside the modeled scope"
+          : deadlockResult.deadlockKind === "UNREACHABLE_GOAL"
+            ? "Confirmed unreachable Exit (Impossible cycle)"
+            : "Confirmed trap / soft-lock curse";
+  const verdictDetail = specViolated
+    ? `Check 1 proved 0 reachable soft-locks within BMC K=${deadlockResult?.horizon ?? room.horizon}, showing why naive soft-lock checking alone is fooled. Check 3 caught a concrete path reaching Exit without collecting the Altar Relic.`
+    : deadlockResult?.scopeSummary ?? "Waiting for Z3 5.4.1 WebAssembly worker...";
   const traceLabel = Object.values(TRACE_STYLES).find((t) => t.color === ghostColor)?.label;
   const hasMusOnMap = musNodes.some((n) => Boolean(n.coord));
   const usesBrass = room.tiles.includes("brass_key") || room.tiles.includes("brass_door");
@@ -389,6 +411,18 @@ export const App: React.FC = () => {
             >
               {soundOn ? <Volume2 size={16} strokeWidth={1.75} /> : <VolumeX size={16} strokeWidth={1.75} />}
             </button>
+            <a
+              className="btn sister-link"
+              href="https://branchwitness-triage-witness.vercel.app"
+              target="_blank"
+              rel="noreferrer"
+              title="Open sister app TriageWitness — powered by the same @branchwitness/core Z3 WASM skeleton"
+              data-testid="sister-app-link"
+            >
+              <span className="sister-core">@branchwitness/core</span>
+              <span>TriageWitness</span>
+              <ExternalLink size={12} strokeWidth={1.75} />
+            </a>
             <button className="btn" onClick={() => setAuditOpen(true)} data-testid="open-audit-btn">
               <Terminal size={14} strokeWidth={1.75} />
               Formal Proof &amp; Engine Audit
@@ -601,14 +635,10 @@ export const App: React.FC = () => {
                   </span>
                 )}
               </div>
-              <span className={`verdict ${verdictTone}`}>
-                {isSafe
-                  ? "PROVEN_SAFE_SCOPED · Scoped Z3 UNSAT"
-                  : deadlockResult?.verdict ?? (wasmReady ? "SOLVING..." : "AWAITING SOLVER")}
-              </span>
+              <span className={`verdict ${verdictTone}`}>{verdictBadgeText}</span>
               {solving && deadlockResult && <span className="solving"> · re-solving…</span>}
               <h2 className="insp-title">{verdictTitle}</h2>
-              <p className="insp-text">{deadlockResult?.scopeSummary ?? "Waiting for Z3 5.4.1 WebAssembly worker..."}</p>
+              <p className="insp-text">{verdictDetail}</p>
             </section>
 
             {deadlockResult?.mus && deadlockResult.mus.clauses.length > 0 && (

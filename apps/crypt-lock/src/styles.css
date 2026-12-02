@@ -253,6 +253,20 @@ code {
   cursor: not-allowed;
 }
 
+.sister-link {
+  text-decoration: none;
+  background: var(--sunken);
+  gap: 6px;
+}
+
+.sister-core {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  padding-right: 6px;
+  border-right: 1px solid var(--rule-strong);
+}
+
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);

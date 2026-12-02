@@ -95,16 +95,18 @@ async function main() {
     await cryptPage.waitForTimeout(800);
     await cryptPage.screenshot({ path: path.join(screenshotDir, "crypt-lock-room1-softlock.png"), fullPage: true });
 
-    // Test Door-Deleting AI Cheat -> MUST reject on Check 3!
+    // Test Door-Deleting AI Cheat -> MUST reject on Check 3 & surface CONFIRMED_SPEC_VIOLATION in Verdict card!
     await cryptPage.click('[data-testid="test-cheat-btn"]');
     await cryptPage.waitForSelector('[data-testid="gate-verdict-pill"]', { timeout: 30000 });
     const cheatPill = await cryptPage.textContent('[data-testid="gate-verdict-pill"]');
     const cheatDetail = await cryptPage.textContent('[data-testid="gate-result-box"]');
-    console.log("CryptLock Cheat Gate:", cheatPill?.trim());
-    await cryptPage.waitForTimeout(700);
+    const cheatTopVerdict = await cryptPage.textContent('[data-testid="verdict-card"]');
+    const cheatGhostTiles = Number(await cryptPage.getAttribute('[data-testid="cryptlock-canvas"]', "data-ghost-tiles"));
+    console.log("CryptLock Cheat Gate:", cheatPill?.trim(), "| ghostTiles:", cheatGhostTiles);
+    await cryptPage.waitForTimeout(1200);
     await cryptPage.screenshot({ path: path.join(screenshotDir, "crypt-lock-cheat-rejected.png"), fullPage: true });
 
-    // Test Verified Kiro Surgical Patch -> MUST pass all 3 checks!
+    // Test Verified Kiro Surgical Patch -> MUST pass all 3 checks AND animate real multi-tile Ghost path!
     await cryptPage.click('[data-testid="test-patched-btn"]');
     await cryptPage.waitForFunction(
       () => document.querySelector('[data-testid="gate-verdict-pill"]')?.textContent?.includes("GATE PASSED"),
@@ -112,8 +114,9 @@ async function main() {
       { timeout: 30000 }
     );
     const patchPill = await cryptPage.textContent('[data-testid="gate-verdict-pill"]');
-    console.log("CryptLock Patched Gate:", patchPill?.trim());
-    await cryptPage.waitForTimeout(700);
+    const patchGhostTiles = Number(await cryptPage.getAttribute('[data-testid="cryptlock-canvas"]', "data-ghost-tiles"));
+    console.log("CryptLock Patched Gate:", patchPill?.trim(), "| ghostTiles:", patchGhostTiles);
+    await cryptPage.waitForTimeout(2200);
     await cryptPage.screenshot({ path: path.join(screenshotDir, "crypt-lock-kiro-patched.png"), fullPage: true });
 
     // Switch to Room 3 Verified Sanctum -> Scoped Z3 UNSAT
@@ -124,16 +127,38 @@ async function main() {
       { timeout: 30000 }
     );
 
+    // Switch to Room 4 Crumbling Bridge Trap -> CONFIRMED_DEADLOCK + 3-Rune MUS
+    await cryptPage.click('[data-testid="preset-cryptlock-room2-bridge-trap"]');
+    await cryptPage.waitForFunction(
+      () =>
+        document.querySelector('[data-testid="verdict-card"]')?.textContent?.includes("CONFIRMED_DEADLOCK") &&
+        document.querySelector('[data-testid="mus-card"]')?.textContent?.includes("Crumbling Bridge"),
+      null,
+      { timeout: 30000 }
+    );
+    const room4BridgeVerified = true;
+
     // Open Formal Proof & Engine Audit drawer
     await cryptPage.click('[data-testid="open-audit-btn"]');
     await cryptPage.waitForSelector('[data-testid="audit-drawer"]');
+
+    const cryptHasSisterLink = Boolean(await cryptPage.$('[data-testid="sister-app-link"]'));
 
     report.cryptLock = {
       crossOriginIsolated: cryptIsolated,
       room1DetectedDeadlock: Boolean(room1Verdict?.includes("CONFIRMED_DEADLOCK")),
       room1Has3RuneMus: Boolean(room1Mus?.includes("3-Rune Contradiction Lock")),
-      cheatRejectedOnCheck3: Boolean(cheatPill?.includes("GATE REJECTED") && cheatDetail?.includes("Altar Relic")),
+      cheatRejectedOnCheck3: Boolean(
+        cheatPill?.includes("GATE REJECTED") &&
+          cheatDetail?.includes("Altar Relic") &&
+          cheatTopVerdict?.includes("CONFIRMED_SPEC_VIOLATION")
+      ),
+      cheatGhostTiles,
       kiroPatchPassedAll3: Boolean(patchPill?.includes("GATE PASSED")),
+      patchGhostTiles,
+      patchGhostAnimated: patchGhostTiles > 5,
+      room4BridgeVerified,
+      hasSisterLink: cryptHasSisterLink,
       solveBadge: room1Time?.trim(),
       pageErrors: cryptErrors,
     };
@@ -221,11 +246,16 @@ async function main() {
     );
     const flowchartToggledSat = true;
 
+    const triageHasSisterLink = Boolean(await triagePage.$('[data-testid="sister-app-link"]'));
+    const triagePlainEnglish = Boolean(discoveryText?.includes("In plain English:"));
+
     report.triageWitness = {
       crossOriginIsolated: triageIsolated,
       discoveredId10304a: Boolean(discoveryText?.includes("Id10304_a")),
       has3ClauseMus: Boolean(discoveryText?.includes("3-Clause Conflict Lock")),
       hasFamilyInterviewCopy: Boolean(discoveryText?.includes("Replay a family interview")),
+      hasPlainEnglishSummary: triagePlainEnglish,
+      hasSisterLink: triageHasSisterLink,
       zeroSpookyCopy: !hasSpookyCopy,
       hasDigitVaCitation: Boolean(digitvaText?.includes("DigitVA")),
       liveDualEngineSplitDetected: Boolean(splitBadge?.includes("ENGINE_SPLIT_DETECTED")),
@@ -244,11 +274,16 @@ async function main() {
       report.cryptLock.room1Has3RuneMus,
       report.cryptLock.cheatRejectedOnCheck3,
       report.cryptLock.kiroPatchPassedAll3,
+      report.cryptLock.patchGhostAnimated,
+      report.cryptLock.room4BridgeVerified,
+      report.cryptLock.hasSisterLink,
       report.cryptLock.pageErrors.length === 0,
       report.triageWitness.crossOriginIsolated,
       report.triageWitness.discoveredId10304a,
       report.triageWitness.has3ClauseMus,
       report.triageWitness.hasFamilyInterviewCopy,
+      report.triageWitness.hasPlainEnglishSummary,
+      report.triageWitness.hasSisterLink,
       report.triageWitness.zeroSpookyCopy,
       report.triageWitness.hasDigitVaCitation,
       report.triageWitness.liveDualEngineSplitDetected,
