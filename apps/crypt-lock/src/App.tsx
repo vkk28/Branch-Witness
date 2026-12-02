@@ -368,7 +368,7 @@ export const App: React.FC = () => {
         <div className="wasm-banner" data-testid="wasm-loading-banner">
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem" }}>
             <span>
-              <strong>One-Time Cold WASM Load:</strong> {wasmProgress.message}
+              <strong>One-Time Cold WASM Load (8.53 MB z3-built.wasm.gz):</strong> {wasmProgress.message}
             </span>
             <span className="font-mono">{wasmProgress.percent}%</span>
           </div>

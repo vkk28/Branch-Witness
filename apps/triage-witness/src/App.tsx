@@ -307,7 +307,8 @@ export const App: React.FC = () => {
         <div className="cold-load-bar" data-testid="wasm-loading-banner">
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem" }}>
             <span>
-              <strong>One-Time Local WASM Load (Zero Cloud Uploads):</strong> {wasmProgress.message}
+              <strong>One-Time Local WASM Load (8.53 MB z3-built.wasm.gz · Zero Cloud Uploads):</strong>{" "}
+              {wasmProgress.message}
             </span>
             <span className="font-mono">{wasmProgress.percent}%</span>
           </div>
@@ -431,7 +432,7 @@ export const App: React.FC = () => {
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <span className="badge badge-crimson font-mono">{primaryFinding.verdict}</span>
                     <span className="badge badge-emerald font-mono">
-                      {diffResult.provenUnchangedCount}/{diffResult.totalOutcomesChecked} binds Z3-verified unchanged
+                      {diffResult.provenUnchangedCount}/{diffResult.totalOutcomesChecked} binds unchanged · Scoped Z3 UNSAT
                     </span>
                   </div>
                   <h3 className="font-editorial" style={{ margin: "8px 0 2px", fontSize: "1.45rem", fontWeight: 400 }}>
@@ -612,7 +613,7 @@ export const App: React.FC = () => {
                 <div>
                   <span className="badge badge-indigo font-mono">FOR CLINICAL OWNER REVIEW</span>
                   <h3 className="font-editorial" style={{ margin: "7px 0 2px", fontSize: "1.45rem", fontWeight: 400 }}>
-                    Verified Kiro <span className="font-mono">flow-patcher</span> Repair Preview
+                    Verified Kiro Patch Preview (For Owner Review)
                   </h3>
                   <p style={{ margin: 0, fontSize: "0.82rem", color: "#556070" }}>
                     Restores <span className="font-mono">Id10304_a</span> reachability (matching DigitVA&apos;s override) and

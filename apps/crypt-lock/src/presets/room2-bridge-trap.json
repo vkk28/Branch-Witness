@@ -1,0 +1,59 @@
+{
+  "id": "cryptlock-room2-bridge-trap",
+  "name": "Room 2 \u2014 The Crumbling Bridge Trap",
+  "subtitle": "CONFIRMED_DEADLOCK (Reachable Trap + MUS)",
+  "description": "Crossing the Crumbling Bridge before pulling the South Lever collapses it behind the player, leaving the lever unreachable and the Exit Gate locked forever.",
+  "width": 12,
+  "height": 3,
+  "tiles": [
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "lever",
+    "floor",
+    "start",
+    "floor",
+    "crumbling_bridge",
+    "floor",
+    "relic",
+    "floor",
+    "exit_gate",
+    "exit",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall"
+  ],
+  "exitGateRequires": {
+    "ironKey": false,
+    "lever": true,
+    "relic": true
+  },
+  "requiredMilestones": [
+    {
+      "id": "altar_relic_required",
+      "label": "Altar Relic must be collected before reaching Exit",
+      "varName": "hasRelic"
+    }
+  ],
+  "horizon": 10
+}

@@ -1,0 +1,85 @@
+{
+  "passed": true,
+  "verdict": "PROVEN_SAFE_SCOPED",
+  "checks": [
+    {
+      "checkNumber": 1,
+      "name": "Defect Eliminated (Zero Reachable Soft-Locks)",
+      "expected": "UNSAT",
+      "actual": "UNSAT",
+      "passed": true,
+      "solveMs": 356.81,
+      "detail": "Z3 UNSAT: zero reachable soft-lock states within horizon K=10"
+    },
+    {
+      "checkNumber": 2,
+      "name": "Non-Vacuous Goal Reachability",
+      "expected": "SAT",
+      "actual": "SAT",
+      "passed": true,
+      "solveMs": 356.81,
+      "detail": "Z3 SAT: genuine qualifying path reaches Goal in 3 macro-steps",
+      "witnessTrace": [
+        {
+          "stepIndex": 0,
+          "action": "activate_courtyard_lever",
+          "transitionId": "tr_lever",
+          "sourceRef": "1,1",
+          "stateBefore": {
+            "zone": 0,
+            "hasRelic": false,
+            "leverOn": false
+          },
+          "stateAfter": {
+            "zone": 0,
+            "hasRelic": false,
+            "leverOn": true
+          }
+        },
+        {
+          "stepIndex": 1,
+          "action": "claim_altar_relic",
+          "transitionId": "tr_relic",
+          "sourceRef": "7,1",
+          "stateBefore": {
+            "zone": 0,
+            "hasRelic": false,
+            "leverOn": true
+          },
+          "stateAfter": {
+            "zone": 0,
+            "hasRelic": true,
+            "leverOn": true
+          }
+        },
+        {
+          "stepIndex": 2,
+          "action": "unlock_exit_gate_9_1_Z0_to_Z1",
+          "transitionId": "tr_exit_gate_9_1_0_1",
+          "sourceRef": "9,1",
+          "stateBefore": {
+            "zone": 0,
+            "hasRelic": true,
+            "leverOn": true
+          },
+          "stateAfter": {
+            "zone": 1,
+            "hasRelic": true,
+            "leverOn": true
+          }
+        }
+      ]
+    },
+    {
+      "checkNumber": 3,
+      "name": "Unchanged Behavior / Anti-Cheat Preservation",
+      "expected": "UNSAT",
+      "actual": "UNSAT",
+      "passed": true,
+      "solveMs": 92.71,
+      "detail": "Z3 UNSAT (92.71 ms): all 1 required progression milestone(s) mathematically mandatory before Goal"
+    }
+  ],
+  "totalSolveMs": 449.57,
+  "scopeSummary": "3-Check BMC Repair Gate (K=10): ALL 3 PASSED"
+}

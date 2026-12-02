@@ -1,0 +1,59 @@
+{
+  "id": "cryptlock-room2-bridge-repaired",
+  "name": "Room 2 \u2014 Verified Repair (Bridge Reinforced)",
+  "subtitle": "Surgical repair: the Crumbling Bridge tile becomes stable floor",
+  "description": "Only the bridge tile changed. Exit Gate, Altar Relic, South Lever requirements and the relic milestone are unchanged.",
+  "width": 12,
+  "height": 3,
+  "tiles": [
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "lever",
+    "floor",
+    "start",
+    "floor",
+    "floor",
+    "floor",
+    "relic",
+    "floor",
+    "exit_gate",
+    "exit",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall"
+  ],
+  "exitGateRequires": {
+    "ironKey": false,
+    "lever": true,
+    "relic": true
+  },
+  "requiredMilestones": [
+    {
+      "id": "altar_relic_required",
+      "label": "Altar Relic must be collected before reaching Exit",
+      "varName": "hasRelic"
+    }
+  ],
+  "horizon": 10
+}
