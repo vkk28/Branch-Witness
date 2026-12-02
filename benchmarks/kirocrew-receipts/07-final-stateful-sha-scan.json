@@ -1,0 +1,136 @@
+{
+  "app": "branchwitness-watch",
+  "version": "1.0.0",
+  "scanCount": 3,
+  "lastScanAt": "2026-12-02T12:20:58.970073Z",
+  "repos": {
+    "SwissTPH/WHO-VA": {
+      "repo": "SwissTPH/WHO-VA",
+      "url": "https://github.com/SwissTPH/WHO-VA",
+      "trackedTags": [
+        "2022.1.1",
+        "2022.2.0"
+      ],
+      "headSha": "3eb71a0cac7eb17ea571cf1b5b428d3b53b194b8",
+      "headDate": "2026-11-13T16:23:47Z",
+      "headMessage": "agegroup and Id10304 (issues 95 and 96)",
+      "latestTag": "2022.2.0",
+      "tagShas": {
+        "2022.2.0": "00fa5ad489c4b416d26ceb54e529ee616fb08211",
+        "2022.1.1": "aeba54d47b4edd02e0a5c572eee6355c12af2fc1",
+        "2022.1": "b739c26fba7f7d6d41d10d6b48132b9cc7b235f9",
+        "1.5.3": "e1a3ca922575a369bd6ca31cda71090577f90cd1"
+      },
+      "source": "github-api-live",
+      "previousVerifiedSha": "3eb71a0cac7eb17ea571cf1b5b428d3b53b194b8",
+      "lastVerifiedSha": "3eb71a0cac7eb17ea571cf1b5b428d3b53b194b8",
+      "changedSinceLastScan": false,
+      "verifiedAt": "2026-12-02T12:20:58.970073Z"
+    },
+    "vkk28/Branch-Witness": {
+      "repo": "vkk28/Branch-Witness",
+      "url": "https://github.com/vkk28/Branch-Witness",
+      "remoteHeadSha": null,
+      "source": "local-workspace",
+      "headSha": "c88a809e7c2e1d656c462ce4426be3cc4e5bd97e",
+      "localSha": "c88a809e7c2e1d656c462ce4426be3cc4e5bd97e",
+      "previousVerifiedSha": "uncommitted-workspace",
+      "lastVerifiedSha": "c88a809e7c2e1d656c462ce4426be3cc4e5bd97e",
+      "changedSinceLastScan": true,
+      "verifiedAt": "2026-12-02T12:20:58.970073Z"
+    }
+  },
+  "latestAlerts": [
+    {
+      "id": "who-va-2022-id10304a",
+      "severity": "high",
+      "repo": "SwissTPH/WHO-VA",
+      "verdict": "CONFIRMED_DEADLOCK",
+      "title": "WHO 2022 VA regression on Id10304_a (469/470 other binds unchanged)",
+      "summary": "Replay a family interview: Id10304_a became unreachable in v2.0 forward-fill mode; matches DigitVA digitva-13x override.",
+      "musClauses": [
+        "Id10304_a requires Id10334 = 'yes'",
+        "Id10304_a requires Id10305 = 'yes'",
+        "Id10334 requires Id10305 != 'yes'"
+      ],
+      "solveMs": 282.61
+    },
+    {
+      "id": "cryptlock-room1-softlock",
+      "severity": "high",
+      "repo": "vkk28/Branch-Witness",
+      "verdict": "CONFIRMED_DEADLOCK",
+      "title": "CryptLock Room 1 reachable soft-lock trap detected (BMC K=10)",
+      "summary": "Reachable soft-lock trap in 1 macro-steps + deletion-minimal 3-clause escape MUS (BMC K=10)",
+      "musClauses": [
+        "Courtyard Lever is only reachable in Zone 0 (1,1)",
+        "One-Way Bone Gate at (4,3) blocks West return (Zone 1 -> Zone 0)",
+        "Exit Gate at (7,4) requires Courtyard Lever active"
+      ],
+      "solveMs": 366.12
+    }
+  ],
+  "gateChecks": {
+    "antiCheatControl": {
+      "target": "apps/crypt-lock/src/presets/room1-naive-cheat.json",
+      "exitCode": 2,
+      "verdict": "CONFIRMED_SPEC_VIOLATION",
+      "passed": false
+    },
+    "kiroSurgicalRepair": {
+      "target": "apps/crypt-lock/src/presets/room1-kiro-repaired.json",
+      "exitCode": 0,
+      "verdict": "PROVEN_SAFE_SCOPED",
+      "passed": true
+    }
+  },
+  "history": [
+    {
+      "scanNumber": 1,
+      "timestamp": "2026-12-02T12:15:55.331634Z",
+      "shaChanges": [
+        {
+          "repo": "SwissTPH/WHO-VA",
+          "from": null,
+          "to": "3eb71a0cac7eb17ea571cf1b5b428d3b53b194b8"
+        },
+        {
+          "repo": "vkk28/Branch-Witness",
+          "from": null,
+          "to": "uncommitted-workspace"
+        }
+      ],
+      "alertCount": 2,
+      "whoVerdict": "CONFIRMED_DEADLOCK",
+      "cryptRoom1Verdict": "CONFIRMED_DEADLOCK",
+      "antiCheatControlRejected": true,
+      "kiroRepairGatePassed": true
+    },
+    {
+      "scanNumber": 2,
+      "timestamp": "2026-12-02T12:16:00.686421Z",
+      "shaChanges": [],
+      "alertCount": 2,
+      "whoVerdict": "CONFIRMED_DEADLOCK",
+      "cryptRoom1Verdict": "CONFIRMED_DEADLOCK",
+      "antiCheatControlRejected": true,
+      "kiroRepairGatePassed": true
+    },
+    {
+      "scanNumber": 3,
+      "timestamp": "2026-12-02T12:20:58.970073Z",
+      "shaChanges": [
+        {
+          "repo": "vkk28/Branch-Witness",
+          "from": "uncommitted-workspace",
+          "to": "c88a809e7c2e1d656c462ce4426be3cc4e5bd97e"
+        }
+      ],
+      "alertCount": 2,
+      "whoVerdict": "CONFIRMED_DEADLOCK",
+      "cryptRoom1Verdict": "CONFIRMED_DEADLOCK",
+      "antiCheatControlRejected": true,
+      "kiroRepairGatePassed": true
+    }
+  ]
+}
