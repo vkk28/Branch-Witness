@@ -8,6 +8,11 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
 [![Z3 WASM](https://img.shields.io/badge/Z3%20SMT-5.4.1%20WebAssembly-blue.svg)](https://github.com/vkk28/Branch-Witness)
 [![Core Domain Imports](https://img.shields.io/badge/%40branchwitness%2Fcore-0%20domain%20imports-10b981.svg)](./scripts/check-core-boundaries.mjs)
 
+**Live Demos (100% Client-Side, No Login):**
+- **TriageWitness (WHO 2022 VA & Single-Form XLSForm Verifier):** https://branchwitness-triage-witness.vercel.app
+- **CryptLock (2D Dungeon Soft-Lock & Anti-Cheat Studio):** https://branchwitness-crypt-lock.vercel.app
+- **Companion Kiro Crew Watcher Repo:** https://github.com/vkk28/branchwitness-watch
+
 ## Two Applications, One Proof Core
 
 1. **[TriageWitness](./apps/triage-witness)** — Survey and clinical skip-logic verifier for teams maintaining XLSForms on ODK and KoboToolbox (demonstrated on the official World Health Organization 2022 Verbal Autopsy instrument).
@@ -129,9 +134,16 @@ node packages/branchwitness-cli/dist/cli.js scan fixtures/who-va/WHO_VA_2022_2_0
 node packages/branchwitness-cli/dist/cli.js diff fixtures/who-va/WHO_VA_2022_2_0.xlsx fixtures/who-va/WHO_VA_2022_2_0_fix_3eb71a0.xlsx
 ```
 
-### Cloudflare Pages Deployment
+### Static Deployment (Vercel or Cloudflare Pages)
+
+Both apps ship with COOP/COEP headers (`public/vercel.json` for Vercel and `public/_headers` for Cloudflare Pages / Netlify) so `SharedArrayBuffer` (`crossOriginIsolated === true`) works out of the box:
 
 ```bash
+# Vercel
+npx vercel@latest deploy apps/triage-witness/dist --prod
+npx vercel@latest deploy apps/crypt-lock/dist --prod
+
+# Cloudflare Pages
 npx wrangler pages deploy apps/triage-witness/dist --project-name branchwitness-triage-witness
 npx wrangler pages deploy apps/crypt-lock/dist --project-name branchwitness-crypt-lock
 ```

@@ -2,11 +2,13 @@
 
 **Tagline:** Client-side Z3 WebAssembly formal verification skeleton catching unreachable questions in 470-rule WHO medical surveys and soft-locks in 2D puzzle dungeons — locally in the browser, for \$0.
 
+**Live Demos (100% Client-Side, No Login):**
+- **TriageWitness (WHO 2022 VA & Single-Form XLSForm Verifier):** https://branchwitness-triage-witness.vercel.app
+- **CryptLock (2D Dungeon Soft-Lock & Anti-Cheat Studio):** https://branchwitness-crypt-lock.vercel.app
+
 **Repositories:**
 - Core skeleton, both standalone web apps, CLI, MCP server, and Kiro Power: https://github.com/vkk28/Branch-Witness
 - Companion Kiro Crew app (`branchwitness-watch`): https://github.com/vkk28/branchwitness-watch
-
-*(Add your deployed Cloudflare Pages live URLs for TriageWitness and CryptLock here before submitting.)*
 
 ---
 

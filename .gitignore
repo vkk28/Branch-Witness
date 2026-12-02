@@ -6,6 +6,7 @@ node_modules/
 dist/
 build/
 .vite/
+.vercel/
 *.tsbuildinfo
 
 # Rust / Cargo build caches (keep compiled wasm-pkg artifacts we commit or track)
