@@ -1,5 +1,5 @@
 {
-  "auditedAt": "2026-12-02T19:20:35.179Z",
+  "auditedAt": "2026-12-02T21:33:04.909Z",
   "allPassed": true,
   "passedCount": 10,
   "totalChecks": 10,
@@ -26,7 +26,7 @@
       "id": "DQ-04",
       "label": "@branchwitness/core zero domain imports (AST check)",
       "passed": true,
-      "detail": "[PASS] Core boundary isolation verified: 11 files, 28 imports inspected, 0 domain imports, 0 violations."
+      "detail": "[PASS] Core boundary isolation verified: 13 files, 37 imports inspected, 0 domain imports, 0 violations."
     },
     {
       "id": "DQ-05",

@@ -7,3 +7,4 @@ export * from "./replay.js";
 export * from "./worker-protocol.js";
 export * from "./browser-client.js";
 export * from "./ears-compiler.js";
+export * from "./repair-synthesis.js";

@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-02T19:20:04.737Z",
+  "verifiedAt": "2026-12-02T21:32:10.229Z",
   "cryptLock": {
     "crossOriginIsolated": true,
     "room1DetectedDeadlock": true,
@@ -11,7 +11,7 @@
     "patchGhostAnimated": true,
     "room4BridgeVerified": true,
     "hasSisterLink": true,
-    "solveBadge": "306.4 ms local solve (post-load)",
+    "solveBadge": "282.0 ms local solve (post-load)",
     "pageErrors": []
   },
   "triageWitness": {
@@ -28,8 +28,115 @@
     "whoUpstreamFixVerified": true,
     "singleFormScanVerified": true,
     "flowchartLiveRuleToggleVerified": true,
-    "solveBadge": "MUS 23.58 ms · Diff 394.23 ms (post-load)",
+    "solveBadge": "MUS 23.81 ms · Diff 433.6 ms (post-load)",
     "pageErrors": []
   },
-  "passed": true
+  "passed": true,
+  "releaseFeatures": {
+    "cryptLock": {
+      "zeroClickGhostTiles": 4,
+      "zeroClickGhostKind": "trap",
+      "zeroClickStatus": true,
+      "audioContextsBeforeGesture": 0,
+      "zeroClickGhost": true,
+      "noAudioBeforeGesture": true,
+      "room1Synthesis": {
+        "statuses": [
+          "CERTIFIED",
+          "CERTIFIED",
+          "CERTIFIED",
+          "CERTIFIED",
+          "REJECTED_CHECK3"
+        ],
+        "certified": true,
+        "rejectedCheck3": true,
+        "applied": true
+      },
+      "room4Synthesis": {
+        "statuses": [
+          "CERTIFIED",
+          "CERTIFIED",
+          "CERTIFIED",
+          "REJECTED_CHECK3"
+        ],
+        "certified": true,
+        "reinforcesBridge": true
+      },
+      "customTrapDetected": true,
+      "shareHashWritten": true,
+      "sharedRoomLoaded": true,
+      "malformedShareRejected": true,
+      "customTrapSynthesis": {
+        "statuses": [
+          "CERTIFIED",
+          "CERTIFIED",
+          "CERTIFIED",
+          "CERTIFIED",
+          "REJECTED_CHECK3"
+        ],
+        "certified": true
+      },
+      "cyanotypeTheme": true,
+      "skeletonExplorer": {
+        "rows": 3,
+        "ok": true
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    "triageWitness": {
+      "entryChunkKB": 336,
+      "entryUnderBudget": true,
+      "zeroClickSections": {
+        "finding": true,
+        "engineReplay": true,
+        "gate": true
+      },
+      "lightTheme": true,
+      "liveInterview": {
+        "witnessAskedInBaseline": true,
+        "lockedAfterWitness": true,
+        "lockedWithId10305NoId10334Yes": true,
+        "lockedWithId10305Yes": true
+      },
+      "markdownReport": {
+        "filename": "branchwitness-verification-report-2026-12-02.md",
+        "hasSha256": true,
+        "hasZ3Scope": true,
+        "hasMus": true,
+        "hasEngineReplay": true,
+        "hasOwnerReviewDiff": true,
+        "zeroSpooky": true
+      },
+      "singleFormRepairs": {
+        "statuses": [
+          "CERTIFIED",
+          "CERTIFIED",
+          "REJECTED_CHECK3"
+        ],
+        "certified": true,
+        "rejectedCheck3": true,
+        "ownerReviewCopy": true,
+        "bothEnginesReplayed": true
+      },
+      "flowchartRepairs": {
+        "statuses": [
+          "CERTIFIED",
+          "CERTIFIED",
+          "REJECTED_CHECK3"
+        ],
+        "certified": true,
+        "rejectedCheck3": true,
+        "appliedBecameSat": true
+      },
+      "skeletonExplorer": {
+        "rows": 3,
+        "ok": true
+      },
+      "zeroSpookyCopy": true,
+      "pageErrors": [],
+      "passed": true
+    },
+    "passed": true
+  }
 }

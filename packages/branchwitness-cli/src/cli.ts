@@ -1,22 +1,36 @@
 #!/usr/bin/env node
 /**
- * BranchWitness CLI (`branchwitness diff | check | gate | compile-spec`)
+ * BranchWitness CLI (`branchwitness diff | scan | check | gate | repair | compile-spec`)
  *
  * Always invokes `disposeZ3()` (calling Z3 `killThreads`) in `finally` so
  * Emscripten worker pthreads never hang CI or Kiro `Stop` / `AgentStop` hooks.
  */
 
 import fs from "node:fs";
+import path from "node:path";
 import {
   checkBmcDeadlocksAndMus,
   checkDagReachabilityAndMus,
   compileEarsOrBugfixSpec,
   discoverDagDivergences,
   disposeZ3,
+  nodeRepairBackend,
   scanDagReachability,
+  synthesizeVerifiedRepairs,
   verifyRepairGate,
+  type RepairSynthesisResult,
 } from "@branchwitness/core";
-import { loadArtifactToIR } from "./artifact-loader.js";
+import { CryptLockAdapter, type DungeonRoomSpec } from "@branchwitness/adapter-cryptlock";
+import {
+  createXFormAdapter,
+  TriageFlowchartAdapter,
+  xformReplayVerifier,
+  type TriageFlowchartSpec,
+  type XFormArtifact,
+} from "@branchwitness/adapter-xform";
+import { EscrowAdapter, type EscrowWorkflow } from "@branchwitness/custom-adapter";
+import { loadArtifactToIR, type LoadedArtifact } from "./artifact-loader.js";
+import { replayWitnessInRxEvalNode } from "./xform-replay.js";
 
 function getFlagValue(args: string[], name: string): string | undefined {
   const idx = args.indexOf(name);
@@ -33,7 +47,7 @@ function positionalArgs(args: string[]): string[] {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a.startsWith("--")) {
-      if (["--mode", "--baseline", "--patched", "--target", "--outcome", "--allow", "--out"].includes(a)) {
+      if (["--mode", "--baseline", "--patched", "--target", "--outcome", "--allow", "--out", "--write"].includes(a)) {
         i++;
       }
       continue;
@@ -52,7 +66,12 @@ Usage:
   branchwitness check <artifact> [--outcome <outcomeId>] [--json] [--out <file>]
   branchwitness gate --mode bmc <patchedRoom.json> [--json] [--out <file>]
   branchwitness gate --mode dag --baseline <before.xml|xlsx> --patched <after.xml|xlsx> --target <outcomeId> [--allow <id>] [--json] [--out <file>]
+  branchwitness repair <artifact> [--target <outcomeId>] [--write <file>] [--json] [--out <file>]
+                                   (MUS-guided repair synthesis: each candidate must pass the 3-check
+                                    gate AND replay concretely; --write saves the best certified repair)
   branchwitness compile-spec <spec.md> [--json]
+Artifacts: .xml / .xlsx XForms, CryptLock room JSON, triage flowchart JSON ({ nodes }),
+           escrow workflow JSON ({ id, version, refund, receipt }), or raw StateWorkflowIR JSON.
 
 Exit Codes:
   0  Verification passed / PROVEN_SAFE_SCOPED / INTENDED_CHANGE
@@ -200,7 +219,96 @@ async function run(): Promise<number> {
     }
   }
 
+  if (cmd === "repair") {
+    const pos = positionalArgs(rest);
+    if (!pos[0]) throw new Error("Usage: branchwitness repair <artifact> [--target <outcomeId>] [--write <file>]");
+    const loaded = loadArtifactToIR(pos[0]);
+    const runs = await synthesizeForArtifact(loaded, getFlagValue(rest, "--target"));
+    const writeTo = getFlagValue(rest, "--write");
+    const lines: string[] = [];
+    for (const { target, result } of runs) {
+      lines.push(
+        `[BranchWitness Repair] ${loaded.ir.id}${target ? `:${target}` : ""} -> ${result.verdict} (${result.totalSolveMs} ms)`,
+        `  ${result.scopeSummary}`
+      );
+      if (result.defect) lines.push(`  Defect MUS: ${result.defect.mus.clauses.map((c) => c.label).join(" ; ") || "(none)"}`);
+      for (const c of result.candidates) {
+        lines.push(
+          `  - [${c.status}] ${c.label} (cost ${c.cost}) checks ${c.gate.checks.map((k) => k.actual).join("/")}` +
+            (c.replay ? ` · replay ${c.replay.qualifies ? "qualifies" : "FAILS"} in ${c.replay.engine}` : "")
+        );
+      }
+      if (result.certified) lines.push(`  Best certified repair: ${result.certified.label}`);
+    }
+    if (writeTo) {
+      const best = runs.find((r) => r.result.certified)?.result.certified;
+      if (!best) throw new Error("--write: no certified repair to write");
+      const art = best.artifact as XFormArtifact | DungeonRoomSpec | TriageFlowchartSpec | undefined;
+      const text =
+        art && "xml" in art ? art.xml : JSON.stringify(art ?? best.patchedIR, null, 2) + "\n";
+      fs.writeFileSync(writeTo, text, "utf8");
+      lines.push(`  Wrote certified repair to ${writeTo}`);
+    }
+    emit(
+      runs.map((r) => ({ target: r.target, ...stripArtifacts(r.result) })),
+      lines.join("\n")
+    );
+    return runs.every((r) => !r.result.defectFound || r.result.certified) ? 0 : 2;
+  }
   throw new Error(`Unknown command: ${cmd}`);
+}
+
+/** Drops bulky artifact bodies (patched XML) and IRs from JSON output; the verdicts stay intact. */
+function stripArtifacts(result: RepairSynthesisResult<unknown>) {
+  return {
+    ...result,
+    candidates: result.candidates.map(({ artifact: _a, patchedIR: _ir, ...c }) => c),
+    certified: result.certified ? { ...result.certified, artifact: undefined, patchedIR: undefined } : null,
+  };
+}
+
+async function synthesizeForArtifact(
+  loaded: LoadedArtifact,
+  target: string | undefined
+): Promise<Array<{ target?: string; result: RepairSynthesisResult<unknown> }>> {
+  const backend = nodeRepairBackend;
+  if (loaded.ir.mode === "bmc") {
+    const result =
+      loaded.kind === "dungeon"
+        ? await synthesizeVerifiedRepairs({ backend, adapter: CryptLockAdapter, artifact: loaded.raw as DungeonRoomSpec })
+        : loaded.kind === "escrow"
+          ? await synthesizeVerifiedRepairs({ backend, adapter: EscrowAdapter, artifact: loaded.raw as EscrowWorkflow })
+          : await synthesizeVerifiedRepairs({ backend, ir: loaded.ir });
+    return [{ result: result as RepairSynthesisResult<unknown> }];
+  }
+  const targets = target
+    ? [target]
+    : (await scanDagReachability(loaded.ir)).unreachable.map((u) => u.outcomeId).slice(0, 5);
+  const runs: Array<{ target?: string; result: RepairSynthesisResult<unknown> }> = [];
+  for (const t of targets) {
+    let result: RepairSynthesisResult<unknown>;
+    if (loaded.kind === "xform") {
+      const artifact: XFormArtifact = { id: path.basename(loaded.path), xml: loaded.xml! };
+      result = await synthesizeVerifiedRepairs({
+        backend,
+        adapter: createXFormAdapter(replayWitnessInRxEvalNode),
+        artifact,
+        targetOutcomeId: t,
+        replayCandidate: xformReplayVerifier(replayWitnessInRxEvalNode),
+      });
+    } else if (loaded.kind === "flowchart") {
+      result = await synthesizeVerifiedRepairs({
+        backend,
+        adapter: TriageFlowchartAdapter,
+        artifact: loaded.raw as TriageFlowchartSpec,
+        targetOutcomeId: t,
+      });
+    } else {
+      result = await synthesizeVerifiedRepairs({ backend, ir: loaded.ir, targetOutcomeId: t });
+    }
+    runs.push({ target: t, result });
+  }
+  return runs;
 }
 
 let exitCode = 0;

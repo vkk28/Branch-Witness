@@ -1,7 +1,7 @@
 // Reference DomainAdapter: versioned escrow workflow -> BMC StateWorkflowIR.
 // States: 0=Created 1=Funded 2=Disputed 3=Closed 4=Refunded, 5=Arbitration (v2 only).
 // v1: Disputed -refund-> Refunded -settle-> Closed. v2 routes refund to Arbitration (no exit).
-import { E, type DomainAdapter, type Expr, type IRTransition, type ScalarValue, type StateWorkflowIR, type WitnessTraceStep } from "@branchwitness/core";
+import { E, type DomainAdapter, type Expr, type IRTransition, type ScalarValue, type StateWorkflowIR, type WitnessTraceStep } from "@branchwitness/core/browser";
 
 export interface EscrowWorkflow { id: string; version: "v1" | "v2"; refund: boolean; receipt: boolean }
 export interface EscrowTrace { reachedClosed: boolean; steps: string[] }

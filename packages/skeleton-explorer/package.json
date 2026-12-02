@@ -1,0 +1,33 @@
+{
+  "name": "@branchwitness/skeleton-explorer",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "description": "3-Domain Skeleton Explorer React drawer: shows two host adapters plus the escrow reference adapter compiling to the same StateWorkflowIR and verifying live in the host's Z3 WASM worker.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vkk28/Branch-Witness"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@branchwitness/core": "workspace:*",
+    "@branchwitness/custom-adapter": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.10",
+    "react": "^19.0.0"
+  }
+}

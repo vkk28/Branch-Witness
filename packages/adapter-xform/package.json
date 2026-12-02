@@ -1,0 +1,24 @@
+{
+  "name": "@branchwitness/adapter-xform",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Shared ODK XForm / XLSForm and clinical triage flowchart DomainAdapters (XPath relevance + calculate -> DAG StateWorkflowIR, MUS-guided single-clause repair proposals). Used by apps/triage-witness, @branchwitness/cli and @branchwitness/mcp.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vkk28/Branch-Witness"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@branchwitness/core": "workspace:*"
+  }
+}

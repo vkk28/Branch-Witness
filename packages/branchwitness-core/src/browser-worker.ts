@@ -120,8 +120,18 @@ export function attachZ3WorkerListener(): void {
     crossOriginIsolated?: boolean;
   };
 
-  workerSelf.onmessage = async (ev: MessageEvent<Z3WorkerRequest>) => {
+  // All requests share one Z3 Context, and every primitive awaits between solver calls. Running two
+  // requests interleaved corrupts that shared state, so requests are processed strictly in order.
+  let queue: Promise<void> = Promise.resolve();
+  workerSelf.onmessage = (ev: MessageEvent<Z3WorkerRequest>) => {
     const req = ev.data;
+    queue = queue.then(
+      () => handleRequest(req),
+      () => handleRequest(req)
+    );
+  };
+
+  const handleRequest = async (req: Z3WorkerRequest): Promise<void> => {
     try {
       if (req.type === "init") {
         const t0 = performance.now();

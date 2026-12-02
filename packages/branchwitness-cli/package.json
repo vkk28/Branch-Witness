@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
-  "description": "Local and CI formal verification CLI (branchwitness diff | check | gate) with deterministic Z3 pthread teardown.",
+  "description": "Local and CI formal verification CLI (branchwitness diff | scan | check | gate | repair) with deterministic Z3 pthread teardown.",
   "repository": {
     "type": "git",
     "url": "https://github.com/vkk28/Branch-Witness"
@@ -13,8 +13,8 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/artifact-loader.d.ts",
-      "import": "./dist/artifact-loader.js"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     }
   },
   "scripts": {
@@ -22,7 +22,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@branchwitness/adapter-cryptlock": "workspace:*",
+    "@branchwitness/adapter-xform": "workspace:*",
     "@branchwitness/core": "workspace:*",
-    "@getodk/xforms-engine": "1.1.1"
+    "@branchwitness/custom-adapter": "workspace:*"
   }
 }

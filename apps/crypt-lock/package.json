@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "license": "MIT",
-  "description": "CryptLock — Playable 2D Torchlit Haunted Dungeon & Client-Side Z3 WASM Soft-Lock Studio.",
+  "description": "CryptLock \u2014 Playable 2D Torchlit Haunted Dungeon & Client-Side Z3 WASM Soft-Lock Studio.",
   "repository": {
     "type": "git",
     "url": "https://github.com/vkk28/Branch-Witness"
@@ -15,7 +15,10 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "@branchwitness/adapter-cryptlock": "workspace:*",
+    "@branchwitness/adapter-xform": "workspace:*",
     "@branchwitness/core": "workspace:*",
+    "@branchwitness/skeleton-explorer": "workspace:*",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

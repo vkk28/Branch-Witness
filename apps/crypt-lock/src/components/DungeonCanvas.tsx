@@ -17,6 +17,7 @@ interface DungeonCanvasProps {
   musNodes: MusArcNode[];
   editMode: boolean;
   onTileClick: (x: number, y: number) => void;
+  theme?: CanvasTheme;
 }
 
 /** CSS pixels per tile. */
@@ -24,30 +25,75 @@ const TILE = 68;
 /** Margin around the map that carries the x / y axis labels used by MUS tile references. */
 const GUTTER = 24;
 
-/** Floor-plan palette (light). Obsidian #0D0F14 is the drawing ink. */
-const C = {
-  paper: "#FAFAF8",
-  floor: "#FFFFFF",
-  grid: "#EBEAE5",
-  axis: "#8A8F9C",
-  wallFill: "#ECEAE4",
-  wallHatch: "#BDB9AF",
-  ink: "#0D0F14",
-  ink2: "#4B5160",
-  amber: "#B4580A",
-  red: "#B42318",
-  redWash: "rgba(180, 35, 24, 0.07)",
-  green: "#1E7A4A",
-  greenWash: "rgba(30, 122, 74, 0.08)",
-  steel: "#4F5868",
-  steelWash: "rgba(79, 88, 104, 0.07)",
-  brass: "#93650F",
-  brassWash: "rgba(147, 101, 15, 0.08)",
-  gold: "#B07A06",
-  goldFill: "#F6E7C1",
-  wood: "#8A5A2B",
-  woodWash: "rgba(138, 90, 43, 0.09)",
-};
+export type CanvasTheme = "light" | "cyanotype";
+
+/**
+ * Floor-plan palettes.
+ *  - light: Architectural Blueprint Light (default). Obsidian #0D0F14 is the drawing ink.
+ *  - cyanotype: Prussian-blue Cyanotype Night blueprint, white/pale-cyan ink.
+ */
+const PALETTES = {
+  light: {
+    paper: "#FAFAF8",
+    floor: "#FFFFFF",
+    grid: "#EBEAE5",
+    axis: "#8A8F9C",
+    wallFill: "#ECEAE4",
+    wallHatch: "#BDB9AF",
+    ink: "#0D0F14",
+    ink2: "#4B5160",
+    onInk: "#FFFFFF",
+    casing: "rgba(255, 255, 255, 0.9)",
+    amber: "#B4580A",
+    amberWash: "rgba(180, 88, 10, 0.08)",
+    amberLink: "rgba(180, 88, 10, 0.75)",
+    red: "#B42318",
+    redWash: "rgba(180, 35, 24, 0.07)",
+    redHatch: "rgba(180, 35, 24, 0.32)",
+    redFill: "rgba(180, 35, 24, 0.14)",
+    green: "#1E7A4A",
+    greenWash: "rgba(30, 122, 74, 0.08)",
+    steel: "#4F5868",
+    steelWash: "rgba(79, 88, 104, 0.07)",
+    brass: "#93650F",
+    brassWash: "rgba(147, 101, 15, 0.08)",
+    gold: "#B07A06",
+    goldFill: "#F6E7C1",
+    wood: "#8A5A2B",
+    woodWash: "rgba(138, 90, 43, 0.09)",
+  },
+  cyanotype: {
+    paper: "#0B2A4E",
+    floor: "#0F3561",
+    grid: "rgba(214, 232, 255, 0.14)",
+    axis: "#9FBADB",
+    wallFill: "#0A2442",
+    wallHatch: "rgba(214, 232, 255, 0.30)",
+    ink: "#EAF3FF",
+    ink2: "#B8CDE8",
+    onInk: "#0B2A4E",
+    casing: "rgba(11, 42, 78, 0.85)",
+    amber: "#F4B860",
+    amberWash: "rgba(244, 184, 96, 0.14)",
+    amberLink: "rgba(244, 184, 96, 0.8)",
+    red: "#FF9A8F",
+    redWash: "rgba(255, 154, 143, 0.12)",
+    redHatch: "rgba(255, 154, 143, 0.38)",
+    redFill: "rgba(255, 154, 143, 0.20)",
+    green: "#8BE3B0",
+    greenWash: "rgba(139, 227, 176, 0.12)",
+    steel: "#CFDBEC",
+    steelWash: "rgba(207, 219, 236, 0.10)",
+    brass: "#EBCB82",
+    brassWash: "rgba(235, 203, 130, 0.12)",
+    gold: "#F6D47C",
+    goldFill: "rgba(246, 212, 124, 0.22)",
+    wood: "#E3B88E",
+    woodWash: "rgba(227, 184, 142, 0.12)",
+  },
+} as const;
+
+type Palette = (typeof PALETTES)[CanvasTheme];
 
 const MONO = '"IBM Plex Mono", ui-monospace, SFMono-Regular, monospace';
 
@@ -69,6 +115,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
   musNodes,
   editMode,
   onTileClick,
+  theme = "light",
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ghostStepRef = useRef<number>(0);
@@ -100,6 +147,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
       }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      const C: Palette = PALETTES[theme];
 
       // Crisp rendering on high-density displays
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -278,7 +326,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
           } else if (kind === "bone_gate_east" || kind === "bone_gate_south") {
             ctx.fillStyle = C.redWash;
             ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
-            drawOneWay(ctx, cx, gy, kind === "bone_gate_south" ? Math.PI / 2 : 0);
+            drawOneWay(ctx, cx, gy, kind === "bone_gate_south" ? Math.PI / 2 : 0, C);
             tileLabel(ctx, "1-WAY BONE", cx, labelY, C.red);
           } else if (kind === "crumbling_bridge") {
             if (collapsed) {
@@ -288,7 +336,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
               ctx.fillStyle = C.redWash;
               ctx.fill();
               ctx.clip();
-              ctx.strokeStyle = "rgba(180, 35, 24, 0.32)";
+              ctx.strokeStyle = C.redHatch;
               ctx.lineWidth = 1;
               ctx.beginPath();
               for (let d = -TILE; d < TILE * 2; d += 6) {
@@ -381,7 +429,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
 
         if (musCoords.length >= 2) {
           ctx.save();
-          ctx.strokeStyle = "rgba(180, 88, 10, 0.75)";
+          ctx.strokeStyle = C.amberLink;
           ctx.lineWidth = 1.5;
           ctx.setLineDash([5, 4]);
           const links = musCoords.length === 2 ? 1 : musCoords.length;
@@ -408,9 +456,9 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
           ctx.fillStyle = C.amber;
           ctx.fill();
           ctx.lineWidth = 2;
-          ctx.strokeStyle = "#FFFFFF";
+          ctx.strokeStyle = C.onInk;
           ctx.stroke();
-          ctx.fillStyle = "#FFFFFF";
+          ctx.fillStyle = theme === "light" ? "#FFFFFF" : C.onInk;
           ctx.font = `600 10.5px ${MONO}`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -442,7 +490,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
         }
         ctx.lineTo(curGx, curGy);
         // White casing keeps the trace legible where it crosses tile symbols and labels
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.strokeStyle = C.casing;
         ctx.lineWidth = 6;
         ctx.stroke();
         ctx.strokeStyle = ghostColor;
@@ -458,7 +506,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
         }
         ctx.restore();
 
-        drawGhost(ctx, curGx, curGy, ghostColor);
+        drawGhost(ctx, curGx, curGy, ghostColor, C.casing, C.onInk);
       }
 
       // 6. Player
@@ -469,9 +517,9 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
       ctx.fillStyle = C.ink;
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#FFFFFF";
+      ctx.strokeStyle = C.onInk;
       ctx.stroke();
-      ctx.fillStyle = "#FFFFFF";
+      ctx.fillStyle = C.onInk;
       ctx.font = `600 9px ${MONO}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -489,7 +537,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
         if (hv && hv.x > 0 && hv.y > 0 && hv.x < room.width - 1 && hv.y < room.height - 1) {
           const hk = tileAt(room, hv.x, hv.y);
           if (hk !== "start" && hk !== "exit") {
-            ctx.fillStyle = "rgba(180, 88, 10, 0.08)";
+            ctx.fillStyle = C.amberWash;
             ctx.fillRect(hv.x * TILE, hv.y * TILE, TILE, TILE);
             ctx.strokeStyle = C.amber;
             ctx.lineWidth = 2;
@@ -504,7 +552,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [room, playerState, ghostPath, ghostPlaying, ghostColor, musNodes, editMode, cssW, cssH]);
+  }, [room, playerState, ghostPath, ghostPlaying, ghostColor, musNodes, editMode, cssW, cssH, theme]);
 
   const tileFromEvent = (e: React.MouseEvent<HTMLCanvasElement>): GridCoord | null => {
     const canvas = canvasRef.current;
@@ -577,7 +625,7 @@ function drawKey(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: s
 }
 
 /** One-way passage drawn as a diode symbol (triangle + bar) pointing in the permitted direction. */
-function drawOneWay(ctx: CanvasRenderingContext2D, cx: number, cy: number, rotation: number) {
+function drawOneWay(ctx: CanvasRenderingContext2D, cx: number, cy: number, rotation: number, C: Palette) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(rotation);
@@ -594,7 +642,7 @@ function drawOneWay(ctx: CanvasRenderingContext2D, cx: number, cy: number, rotat
   ctx.lineTo(7, 0);
   ctx.lineTo(-9, 10);
   ctx.closePath();
-  ctx.fillStyle = "rgba(180, 35, 24, 0.14)";
+  ctx.fillStyle = C.redFill;
   ctx.fill();
   ctx.stroke();
   ctx.lineWidth = 2.5;
@@ -605,8 +653,15 @@ function drawOneWay(ctx: CanvasRenderingContext2D, cx: number, cy: number, rotat
   ctx.restore();
 }
 
-/** Ghost Playtester head: flat silhouette with a white halo so it reads over the trace. */
-function drawGhost(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+/** Ghost Playtester head: flat silhouette with a halo (paper-coloured) so it reads over the trace. */
+function drawGhost(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  color: string,
+  halo = "#FFFFFF",
+  eyes = "#FFFFFF"
+) {
   const r = 10;
   const top = y - 2;
   const bottom = y + 10;
@@ -623,11 +678,11 @@ function drawGhost(ctx: CanvasRenderingContext2D, x: number, y: number, color: s
   }
   ctx.closePath();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = "#FFFFFF";
+  ctx.strokeStyle = halo;
   ctx.stroke();
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
+  ctx.fillStyle = eyes;
   ctx.beginPath();
   ctx.arc(x - 3.5, top + 1, 2, 0, Math.PI * 2);
   ctx.moveTo(x + 5.5, top + 1);

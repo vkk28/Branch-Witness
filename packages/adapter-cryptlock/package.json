@@ -1,0 +1,24 @@
+{
+  "name": "@branchwitness/adapter-cryptlock",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Shared CryptLock DomainAdapter (2D grid room -> quotient-zone BMC StateWorkflowIR, CryptEngine tile replay, MUS-guided repair proposals, share-URL codec). Used by apps/crypt-lock, @branchwitness/cli and @branchwitness/mcp.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vkk28/Branch-Witness"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@branchwitness/core": "workspace:*"
+  }
+}

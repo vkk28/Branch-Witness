@@ -1,0 +1,6 @@
+{
+  "id": "escrow-v1-refund-settles",
+  "version": "v1",
+  "refund": true,
+  "receipt": true
+}

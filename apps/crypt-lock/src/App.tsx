@@ -1,12 +1,35 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ExternalLink, Ghost, Pencil, RotateCcw, ShieldAlert, Terminal, Volume2, VolumeX, X } from "lucide-react";
 import {
+  Boxes,
+  CheckCircle2,
+  ExternalLink,
+  Ghost,
+  Moon,
+  Pencil,
+  RotateCcw,
+  Share2,
+  ShieldAlert,
+  Sun,
+  Terminal,
+  Volume2,
+  VolumeX,
+  Wand2,
+  X,
+} from "lucide-react";
+import {
+  synthesizeVerifiedRepairs,
   Z3WorkerClient,
   type BmcDeadlockResult,
   type RepairGateResult,
+  type RepairSynthesisResult,
+  type VerifiedRepairCandidate,
+  type WitnessTraceStep,
   type Z3WorkerProgress,
 } from "@branchwitness/core/browser";
-import { compileDungeonWithMeta, CryptLockAdapter } from "./adapter/cryptlock-adapter";
+import { roomFromHash, roomShareHash, SHARE_HASH_KEY } from "@branchwitness/adapter-cryptlock";
+import { compileTriageFlowchartToIR, DEFAULT_EMERGENCY_TRIAGE_FLOW } from "@branchwitness/adapter-xform";
+import { SkeletonExplorer, type SkeletonDomain } from "@branchwitness/skeleton-explorer";
+import { compileDungeonWithMeta, CryptLockAdapter, replayCryptLockSteps } from "./adapter/cryptlock-adapter";
 import { applyCardinalStep, createInitialEngineState } from "./adapter/crypt-engine";
 import {
   CRYPTLOCK_PRESETS,
@@ -16,7 +39,7 @@ import {
 } from "./adapter/presets";
 import type { CryptEngineState, DungeonRoomSpec, GridCoord, TileKind } from "./adapter/types";
 import { cryptAudio } from "./audio/sfx";
-import { DungeonCanvas, parseCoord } from "./components/DungeonCanvas";
+import { DungeonCanvas, parseCoord, type CanvasTheme } from "./components/DungeonCanvas";
 
 /** Swatch colours match the floor-plan symbols drawn by DungeonCanvas. */
 const PALETTE_TILES: Array<{ kind: TileKind; label: string; color: string }> = [
@@ -30,12 +53,45 @@ const PALETTE_TILES: Array<{ kind: TileKind; label: string; color: string }> = [
   { kind: "exit_gate", label: "Exit Gate", color: "#c9ccd3" },
 ];
 
-/** Ghost Playtester trace colours and their legend text. */
-const TRACE_STYLES = {
-  trap: { color: "#0E7490", label: "Ghost Playtester trace · reaches the soft-lock" },
-  solution: { color: "#1E7A4A", label: "Ghost Playtester trace · honest solution" },
-  cheat: { color: "#B42318", label: "Ghost Playtester trace · bypasses the Altar Relic" },
-} as const;
+type TraceKind = "trap" | "solution" | "cheat";
+
+/** Ghost Playtester trace colours (per theme) and their legend text. */
+const TRACE_LABELS: Record<TraceKind, string> = {
+  trap: "Ghost Playtester trace · reaches the soft-lock",
+  solution: "Ghost Playtester trace · honest solution",
+  cheat: "Ghost Playtester trace · rejected candidate bypasses a protected milestone",
+};
+const TRACE_COLORS: Record<CanvasTheme, Record<TraceKind, string>> = {
+  light: { trap: "#0E7490", solution: "#1E7A4A", cheat: "#B42318" },
+  cyanotype: { trap: "#67E8F9", solution: "#8BE3B0", cheat: "#FF9A8F" },
+};
+
+const THEME_STORAGE_KEY = "cryptlock-theme";
+/** Ghost Playtester speed in DungeonCanvas (tiles per second), used to time the rejected-cheat preview. */
+const GHOST_TILES_PER_SECOND = 3.1;
+
+const STATUS_LABEL: Record<VerifiedRepairCandidate["status"], string> = {
+  CERTIFIED: "Certified · UNSAT / SAT / UNSAT + replay",
+  REJECTED_CHECK1: "Rejected · Check 1 (soft-lock remains)",
+  REJECTED_CHECK2: "Rejected · Check 2 (Exit unreachable)",
+  REJECTED_CHECK3: "Rejected · Check 3 (anti-cheat)",
+  REJECTED_REPLAY: "Rejected · engine replay",
+};
+
+/** Reads a shared room from `#room=...`; invalid links are reported, never trusted. */
+function readSharedRoom(): { room: DungeonRoomSpec | null; error: string | null } {
+  if (typeof window === "undefined") return { room: null, error: null };
+  try {
+    return { room: roomFromHash(window.location.hash), error: null };
+  } catch (err) {
+    return { room: null, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+function replayTrace(room: DungeonRoomSpec, trace: WitnessTraceStep[]) {
+  const ir = compileDungeonWithMeta(room).ir;
+  return replayCryptLockSteps(room, CryptLockAdapter.extractInputSteps(trace, ir));
+}
 
 export const App: React.FC = () => {
   const workerClientRef = useRef<Z3WorkerClient | null>(null);
@@ -53,14 +109,35 @@ export const App: React.FC = () => {
     typeof window !== "undefined" ? Boolean(window.crossOriginIsolated) : false
   );
 
-  const [room, setRoom] = useState<DungeonRoomSpec>(() => structuredClone(ROOM_1_SOFTLOCK));
-  const [activePresetId, setActivePresetId] = useState<string>(ROOM_1_SOFTLOCK.id);
-  const [playerState, setPlayerState] = useState<CryptEngineState>(() =>
-    createInitialEngineState(ROOM_1_SOFTLOCK)
-  );
+  // A `#room=...` share link wins over the default Room 1 on cold boot.
+  const [boot] = useState(readSharedRoom);
+  const bootRoom = boot.room ?? ROOM_1_SOFTLOCK;
+  const [room, setRoom] = useState<DungeonRoomSpec>(() => structuredClone(bootRoom));
+  const [activePresetId, setActivePresetId] = useState<string>(bootRoom.id);
+  const [playerState, setPlayerState] = useState<CryptEngineState>(() => createInitialEngineState(bootRoom));
   const [statusLog, setStatusLog] = useState<string>(
-    "Use WASD or Arrow Keys to explore — or click Exorcise Soft-Lock to summon Z3's Ghost Playtester."
+    boot.error
+      ? `Share link ignored (${boot.error}). Loaded Room 1 instead.`
+      : boot.room
+        ? `Loaded shared room "${boot.room.name}" from the link. Z3 re-proves it locally once WASM is ready.`
+        : "Use WASD or Arrow Keys to explore — or click Exorcise Soft-Lock to summon Z3's Ghost Playtester."
   );
+
+  const [theme, setTheme] = useState<CanvasTheme>(() => {
+    try {
+      return window.localStorage.getItem(THEME_STORAGE_KEY) === "cyanotype" ? "cyanotype" : "light";
+    } catch {
+      return "light";
+    }
+  });
+  const [explorerOpen, setExplorerOpen] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+
+  const [synthesis, setSynthesis] = useState<RepairSynthesisResult<DungeonRoomSpec> | null>(null);
+  const [synthesizing, setSynthesizing] = useState(false);
+  const [synthChecked, setSynthChecked] = useState(0);
+  /** Cancels a pending "show rejected cheat, then apply certified repair" sequence. */
+  const sequenceRef = useRef<number | null>(null);
 
   const [soundOn, setSoundOn] = useState(true);
   const [editMode, setEditMode] = useState(false);
@@ -73,10 +150,39 @@ export const App: React.FC = () => {
 
   const [ghostPath, setGhostPath] = useState<GridCoord[]>([]);
   const [ghostPlaying, setGhostPlaying] = useState(false);
-  const [ghostColor, setGhostColor] = useState<string>(TRACE_STYLES.trap.color);
+  const [ghostKind, setGhostKind] = useState<TraceKind>("trap");
+  const ghostColor = TRACE_COLORS[theme][ghostKind];
   const [auditOpen, setAuditOpen] = useState(false);
 
   const compiledMeta = useMemo(() => compileDungeonWithMeta(room), [room]);
+
+  // Theme: Architectural Blueprint Light by default; Cyanotype Night is opt-in and remembered.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "cyanotype") root.dataset.theme = "cyanotype";
+    else delete root.dataset.theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "cyanotype" ? "#082340" : "#F5F5F2");
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme === "cyanotype" ? "dark" : "light");
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // storage may be unavailable (private mode); the toggle still works for this visit
+    }
+  }, [theme]);
+
+  const cancelSequence = () => {
+    if (sequenceRef.current !== null) {
+      window.clearTimeout(sequenceRef.current);
+      sequenceRef.current = null;
+    }
+  };
+
+  const clearShareHash = () => {
+    if (new URLSearchParams(window.location.hash.slice(1)).has(SHARE_HASH_KEY)) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setShareUrl(null);
+  };
 
   // Boot dedicated Z3 5.4.1 Web Worker streaming z3-built.wasm.gz
   useEffect(() => {
@@ -116,7 +222,8 @@ export const App: React.FC = () => {
   }, []);
 
   const runDeadlockProof = useCallback(
-    async (targetRoom: DungeonRoomSpec, summonGhost = false) => {
+    async (targetRoom: DungeonRoomSpec, summonGhost = false, zeroClick = false) => {
+      const say = (msg: string) => setStatusLog(zeroClick ? `Zero-click proof on cold boot · ${msg}` : msg);
       const client = workerClientRef.current;
       if (!client) return;
       setSolving(true);
@@ -131,11 +238,11 @@ export const App: React.FC = () => {
               targetRoom,
               CryptLockAdapter.extractInputSteps(res.trapTrace, ir)
             );
-            setGhostColor(TRACE_STYLES.trap.color);
+            setGhostKind("trap");
             setGhostPath(concrete.allTilePositions);
             setGhostPlaying(true);
             cryptAudio.playSpectralProof(false);
-            setStatusLog(
+            say(
               `Ghost Playtester reproduced soft-lock trap in ${concrete.allTilePositions.length - 1} moves (${res.solveMs} ms post-load Z3 solve, BMC K=${ir.horizon}).`
             );
           } else if (res.winningTrace && res.winningTrace.length > 0) {
@@ -143,18 +250,18 @@ export const App: React.FC = () => {
               targetRoom,
               CryptLockAdapter.extractInputSteps(res.winningTrace, ir)
             );
-            setGhostColor(TRACE_STYLES.solution.color);
+            setGhostKind("solution");
             setGhostPath(concrete.allTilePositions);
             setGhostPlaying(true);
             cryptAudio.playSpectralProof(true);
-            setStatusLog(
-              `Verified Sanctum: Ghost Playtester walked honest solution (${concrete.allTilePositions.length - 1} moves); Scoped Z3 UNSAT proved 0 soft-locks in ${res.solveMs} ms post-load (BMC K=${ir.horizon}).`
+            say(
+              `Ghost Playtester walked an honest solution (${concrete.allTilePositions.length - 1} moves); Scoped Z3 UNSAT proved 0 soft-locks in ${res.solveMs} ms post-load (BMC K=${ir.horizon}).`
             );
           } else {
             setGhostPath([]);
             setGhostPlaying(false);
             cryptAudio.playSpectralProof(false);
-            setStatusLog(
+            say(
               `Z3 proved Exit UNSAT (${res.solveMs} ms post-load, BMC K=${ir.horizon}) with a ${res.mus?.clauses.length ?? 0}-clause deletion-minimal MUS.`
             );
           }
@@ -166,10 +273,11 @@ export const App: React.FC = () => {
     []
   );
 
-  // Auto-solve once Z3 WASM finishes cold boot
+  // Zero-click: once Z3 WASM finishes its cold boot, prove the loaded room and animate the
+  // Ghost Playtester immediately. Audio stays muted until the visitor interacts (see sfx.ts).
   useEffect(() => {
     if (wasmReady) {
-      void runDeadlockProof(room, false);
+      void runDeadlockProof(room, true, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wasmReady]);
@@ -228,6 +336,9 @@ export const App: React.FC = () => {
     setGhostPlaying(false);
     setDeadlockResult(null);
     setGateResult(null);
+    setSynthesis(null);
+    cancelSequence();
+    clearShareHash();
     setStatusLog(`Loaded ${spec.name}.`);
     if (wasmReady) {
       void runDeadlockProof(cloned, false);
@@ -250,6 +361,9 @@ export const App: React.FC = () => {
     setGhostPath([]);
     setGhostPlaying(false);
     setGateResult(null);
+    setSynthesis(null);
+    cancelSequence();
+    setShareUrl(null);
     setStatusLog(`Placed ${selectedBrush} at (${x},${y}) — re-verifying with Z3 WASM...`);
     if (wasmReady) {
       void runDeadlockProof(updated, false);
@@ -261,6 +375,9 @@ export const App: React.FC = () => {
     if (!client) return;
     const target = variant === "cheat" ? ROOM_1_NAIVE_CHEAT : ROOM_1_KIRO_PATCHED;
     const cloned = structuredClone(target);
+    cancelSequence();
+    setSynthesis(null);
+    clearShareHash();
     setRoom(cloned);
     setActivePresetId(target.id);
     setGateVariant(variant);
@@ -282,7 +399,7 @@ export const App: React.FC = () => {
         );
         setGateResult(gate);
         setDeadlockResult(dl);
-        setGhostColor(TRACE_STYLES.cheat.color);
+        setGhostKind("cheat");
         setGhostPath(concrete.allTilePositions);
         setGhostPlaying(true);
         cryptAudio.playSpectralProof(false);
@@ -296,7 +413,7 @@ export const App: React.FC = () => {
         );
         setGateResult(gate);
         setDeadlockResult(dl);
-        setGhostColor(TRACE_STYLES.solution.color);
+        setGhostKind("solution");
         setGhostPath(concrete.allTilePositions);
         setGhostPlaying(true);
         cryptAudio.playSpectralProof(true);
@@ -313,6 +430,170 @@ export const App: React.FC = () => {
       setSolving(false);
     }
   };
+
+  /** Replays a Z3 trace on the real CryptEngine and animates it on the canvas. */
+  const animateTrace = (target: DungeonRoomSpec, trace: WitnessTraceStep[], kind: TraceKind) => {
+    const concrete = replayTrace(target, trace);
+    setGhostKind(kind);
+    setGhostPath(concrete.allTilePositions);
+    setGhostPlaying(true);
+    return concrete;
+  };
+
+  /** Applies a certified repair to the map and animates its Check 2 witness walking to Exit. */
+  const applyCandidate = (c: VerifiedRepairCandidate<DungeonRoomSpec>, baseName: string) => {
+    if (!c.artifact) return;
+    cancelSequence();
+    const repaired: DungeonRoomSpec = {
+      ...c.artifact,
+      name: `${baseName} — Verified Repair`,
+      subtitle: "PROVEN_SAFE_SCOPED (3-Check Gate + CryptEngine replay)",
+      description: `Synthesized repair: ${c.label}. Every check ran in Z3 WASM in this browser.`,
+    };
+    setRoom(repaired);
+    setActivePresetId(repaired.id);
+    setPlayerState(createInitialEngineState(repaired));
+    setShareUrl(null);
+    setGateResult(c.gate);
+    const concrete = c.witnessTrace ? animateTrace(repaired, c.witnessTrace, "solution") : null;
+    cryptAudio.playSpectralProof(true);
+    setStatusLog(
+      `Exorcised: applied certified repair "${c.label}". UNSAT / SAT / UNSAT (BMC K=${c.patchedIR.horizon}) and the CryptEngine replay walked ${
+        concrete ? concrete.allTilePositions.length - 1 : 0
+      } moves to Exit with every protected milestone held.`
+    );
+    void runDeadlockProof(repaired, false);
+  };
+
+  const showBypass = (c: VerifiedRepairCandidate<DungeonRoomSpec>) => {
+    if (!c.artifact || !c.bypassTrace) return 0;
+    cancelSequence();
+    setRoom(c.artifact);
+    setActivePresetId(c.artifact.id);
+    setPlayerState(createInitialEngineState(c.artifact));
+    setGateResult(c.gate);
+    const concrete = animateTrace(c.artifact, c.bypassTrace, "cheat");
+    cryptAudio.playSpectralProof(false);
+    setStatusLog(
+      `Rejected candidate "${c.label}": Check 3 found Exit reachable while bypassing "${
+        room.requiredMilestones.find((m) => `milestone_${m.id}` === c.gate.checks[2].violatedMilestoneId || m.id === c.gate.checks[2].violatedMilestoneId)?.label ??
+        c.gate.checks[2].violatedMilestoneId
+      }".`
+    );
+    return concrete.valid ? concrete.allTilePositions.length - 1 : 0;
+  };
+
+  /**
+   * Live MUS-guided repair synthesis on whatever room is loaded (presets, shared links, or rooms
+   * drawn in the Live Tile Editor). Shows a rejected Check 3 cheat first (when one exists), then
+   * applies the most surgical certified repair and animates its Ghost Playtester trace.
+   */
+  const runSynthesis = async () => {
+    const client = workerClientRef.current;
+    if (!client) return;
+    const original = room;
+    const baseName = original.name.replace(/ — Verified Repair$/, "");
+    cancelSequence();
+    setSynthesizing(true);
+    setSynthesis(null);
+    setSynthChecked(0);
+    setGateResult(null);
+    setStatusLog("Summoning candidate repairs from the minimal core… each must pass UNSAT / SAT / UNSAT and replay.");
+    try {
+      const res = await synthesizeVerifiedRepairs({
+        backend: client,
+        adapter: CryptLockAdapter,
+        artifact: original,
+        onCandidate: () => setSynthChecked((n) => n + 1),
+      });
+      setSynthesis(res);
+      if (!res.defectFound) {
+        setStatusLog(`Nothing to exorcise: ${res.scopeSummary}.`);
+        return;
+      }
+      const best = res.certified;
+      const cheat = res.candidates.find((c) => c.status === "REJECTED_CHECK3" && c.bypassTrace?.length && c.artifact);
+      if (!best) {
+        setStatusLog(`No certified repair found (${res.scopeSummary}). The room stays as it is.`);
+        if (cheat) showBypass(cheat);
+        return;
+      }
+      if (cheat) {
+        const tiles = showBypass(cheat);
+        const waitMs = Math.min(4500, Math.round((tiles / GHOST_TILES_PER_SECOND) * 1000) + 700);
+        sequenceRef.current = window.setTimeout(() => {
+          sequenceRef.current = null;
+          applyCandidate(best, baseName);
+        }, waitMs);
+      } else {
+        applyCandidate(best, baseName);
+      }
+    } catch (err) {
+      setStatusLog(`Repair synthesis failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSynthesizing(false);
+    }
+  };
+
+  /** Encodes the current room into `#room=...` so the puzzle (and its re-computed proofs) is shareable. */
+  const shareRoom = async () => {
+    const hash = roomShareHash(room);
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    window.history.replaceState(null, "", hash);
+    setShareUrl(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatusLog("Share link copied. Whoever opens it gets this exact room, and Z3 re-proves it in their browser.");
+    } catch {
+      setStatusLog("Share link is in the address bar (clipboard unavailable). Z3 re-proves the room for whoever opens it.");
+    }
+  };
+
+  // Follow share links pasted into an already-open tab.
+  useEffect(() => {
+    const onHash = () => {
+      try {
+        const shared = roomFromHash(window.location.hash);
+        if (!shared || shared.id === room.id) return;
+        cancelSequence();
+        setSynthesis(null);
+        setRoom(shared);
+        setActivePresetId(shared.id);
+        setPlayerState(createInitialEngineState(shared));
+        setGhostPath([]);
+        setGateResult(null);
+        setDeadlockResult(null);
+        setStatusLog(`Loaded shared room "${shared.name}" from the link.`);
+        if (wasmReady) void runDeadlockProof(shared, true);
+      } catch (err) {
+        setStatusLog(`Share link ignored: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [room.id, wasmReady, runDeadlockProof]);
+
+  useEffect(() => () => cancelSequence(), []);
+
+  const hostDomains: SkeletonDomain[] = useMemo(
+    () => [
+      {
+        id: "cryptlock",
+        domain: "2D grid game level",
+        adapterName: CryptLockAdapter.name,
+        artifactLabel: room.name,
+        ir: compiledMeta.ir,
+      },
+      {
+        id: "triage-flowchart",
+        domain: "Clinical triage flowchart",
+        adapterName: "Triage flowchart adapter",
+        artifactLabel: DEFAULT_EMERGENCY_TRIAGE_FLOW.name,
+        ir: compileTriageFlowchartToIR(DEFAULT_EMERGENCY_TRIAGE_FLOW),
+      },
+    ],
+    [room.name, compiledMeta]
+  );
 
   const musNodes = useMemo(() => {
     if (!deadlockResult?.mus) return [];
@@ -361,7 +642,7 @@ export const App: React.FC = () => {
   const verdictDetail = specViolated
     ? `Check 1 proved 0 reachable soft-locks within BMC K=${deadlockResult?.horizon ?? room.horizon}, showing why naive soft-lock checking alone is fooled. Check 3 caught a concrete path reaching Exit without collecting the Altar Relic.`
     : deadlockResult?.scopeSummary ?? "Waiting for Z3 5.4.1 WebAssembly worker...";
-  const traceLabel = Object.values(TRACE_STYLES).find((t) => t.color === ghostColor)?.label;
+  const traceLabel = TRACE_LABELS[ghostKind];
   const hasMusOnMap = musNodes.some((n) => Boolean(n.coord));
   const usesBrass = room.tiles.includes("brass_key") || room.tiles.includes("brass_door");
 
@@ -410,6 +691,26 @@ export const App: React.FC = () => {
               aria-label={soundOn ? "Mute sound effects" : "Unmute sound effects"}
             >
               {soundOn ? <Volume2 size={16} strokeWidth={1.75} /> : <VolumeX size={16} strokeWidth={1.75} />}
+            </button>
+            <button
+              className="btn btn-quiet btn-icon"
+              onClick={() => setTheme((t) => (t === "light" ? "cyanotype" : "light"))}
+              aria-pressed={theme === "cyanotype"}
+              title={theme === "cyanotype" ? "Switch to Architectural Blueprint Light" : "Switch to Cyanotype Night blueprint"}
+              aria-label="Toggle Cyanotype Night blueprint theme"
+              data-testid="theme-toggle"
+            >
+              {theme === "cyanotype" ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
+            </button>
+            <button
+              className="btn sister-link"
+              onClick={() => setExplorerOpen(true)}
+              title="Open the 3-Domain Skeleton Explorer: three adapters, one StateWorkflowIR, one unchanged core"
+              data-testid="open-skeleton-explorer"
+            >
+              <span className="sister-core">@branchwitness/core</span>
+              <Boxes size={13} strokeWidth={1.75} />
+              <span>3 domains</span>
             </button>
             <a
               className="btn sister-link"
@@ -512,11 +813,21 @@ export const App: React.FC = () => {
                   <RotateCcw size={14} strokeWidth={1.75} />
                   Reset
                 </button>
+                <button className="btn" onClick={() => void shareRoom()} data-testid="share-room-btn">
+                  <Share2 size={14} strokeWidth={1.75} />
+                  Share Room URL
+                </button>
               </div>
             </div>
+            {shareUrl && (
+              <p className="share-note" data-testid="share-url">
+                {shareUrl.length > 140 ? `${shareUrl.slice(0, 140)}…` : shareUrl}
+              </p>
+            )}
 
-            <div className="viewport">
+            <div className="viewport" data-ghost-kind={ghostPath.length > 0 ? ghostKind : "none"} data-testid="viewport">
               <DungeonCanvas
+                theme={theme}
                 room={room}
                 playerState={playerState}
                 ghostPath={ghostPath}
@@ -669,6 +980,72 @@ export const App: React.FC = () => {
               </section>
             )}
 
+            <section className="insp" data-testid="repair-synthesis">
+              <div className="insp-head">
+                <span className="insp-label">Live repair synthesis</span>
+                <span className="meta">MUS-guided · UNSAT / SAT / UNSAT + replay</span>
+              </div>
+              <h3 className="insp-title">Exorcise Deadlock on this room</h3>
+              <p className="insp-text">
+                Turns each rune of the minimal core into candidate edits, runs every candidate through the 3-check gate in
+                Z3 WASM, and replays survivors in the real CryptEngine. Works on presets, shared links and rooms you draw.
+              </p>
+              <div className="gate-actions">
+                <button
+                  className="btn btn-primary"
+                  disabled={!wasmReady || solving || synthesizing}
+                  onClick={() => void runSynthesis()}
+                  data-testid="synthesize-repair-btn"
+                >
+                  <Wand2 size={14} strokeWidth={1.75} />
+                  {synthesizing ? `Gate-checking candidates (${synthChecked})…` : "Synthesize Verified Repair"}
+                </button>
+              </div>
+              {synthesis && (
+                <div data-testid="repair-synthesis-results">
+                  <p className="insp-note">
+                    {synthesis.scopeSummary} · {synthesis.totalSolveMs} ms post-load
+                  </p>
+                  {synthesis.candidates.length > 0 && (
+                    <ol className="cands">
+                      {synthesis.candidates.map((c) => {
+                        const tone =
+                          c.status === "CERTIFIED" ? "is-certified" : c.status === "REJECTED_CHECK3" ? "is-cheat" : "";
+                        return (
+                          <li key={c.id} className={`cand ${tone}`} data-testid="repair-candidate" data-status={c.status}>
+                            <span className="cand-badge">
+                              {c.id === synthesis.certified?.id ? "★ " : ""}
+                              {STATUS_LABEL[c.status]}
+                            </span>
+                            <span className="cand-actions">
+                              {c.status === "CERTIFIED" && (
+                                <button
+                                  className="btn"
+                                  onClick={() => applyCandidate(c, room.name.replace(/ — Verified Repair$/, ""))}
+                                >
+                                  Apply
+                                </button>
+                              )}
+                              {c.status === "REJECTED_CHECK3" && c.bypassTrace && c.bypassTrace.length > 0 && (
+                                <button className="btn" onClick={() => showBypass(c)}>
+                                  Replay bypass
+                                </button>
+                              )}
+                            </span>
+                            <span className="cand-label">{c.label}</span>
+                            <span className="cand-meta">
+                              checks {c.gate.checks.map((k) => k.actual).join(" / ")} · cost {c.cost}
+                              {c.replay ? ` · replay ${c.replay.qualifies ? "qualifies" : "fails"}` : ""}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
+              )}
+            </section>
+
             <section className="insp" data-testid="anti-cheat-showcase">
               <div className="insp-head">
                 <span className="insp-label">Repair gate</span>
@@ -807,11 +1184,51 @@ export const App: React.FC = () => {
                 </div>
               </dl>
 
+              <button
+                className="btn"
+                style={{ marginTop: 16 }}
+                onClick={() => {
+                  setAuditOpen(false);
+                  setExplorerOpen(true);
+                }}
+              >
+                <Boxes size={14} strokeWidth={1.75} />
+                Open the 3-Domain Skeleton Explorer
+              </button>
+
               <h3 className="drawer-h">Latest Z3 proof verdict JSON</h3>
-              <pre className="code">{JSON.stringify({ deadlockResult, gateResult }, null, 2)}</pre>
+              <pre className="code">
+                {JSON.stringify(
+                  {
+                    deadlockResult,
+                    gateResult,
+                    repairSynthesis: synthesis && {
+                      verdict: synthesis.verdict,
+                      scopeSummary: synthesis.scopeSummary,
+                      candidates: synthesis.candidates.map((c) => ({
+                        label: c.label,
+                        status: c.status,
+                        verdict: c.verdict,
+                        checks: c.gate.checks.map((k) => k.actual),
+                        replay: c.replay && { engine: c.replay.engine, qualifies: c.replay.qualifies },
+                      })),
+                    },
+                  },
+                  null,
+                  2
+                )}
+              </pre>
             </div>
           </div>
         </div>
+      )}
+
+      {explorerOpen && workerClientRef.current && (
+        <SkeletonExplorer
+          backend={workerClientRef.current}
+          hostDomains={hostDomains}
+          onClose={() => setExplorerOpen(false)}
+        />
       )}
     </>
   );

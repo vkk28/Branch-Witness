@@ -1,8 +1,7 @@
 /**
  * Compiles ODK XForm `<bind calculate="...">` expressions into derived IR variables.
  *
- * KEEP IN SYNC: an identical copy lives at apps/triage-witness/src/adapter/xform-calculate.ts
- * (only this path and the `@branchwitness/core` import line differ).
+ * Single shared copy (`@branchwitness/adapter-xform`), used by apps/triage-witness, the CLI and MCP.
  *
  * Without this, calculated nodes (e.g. `isAdult`, `ageInYears2`) are free solver inputs, so Z3 can
  * "answer" a calculation directly and synthesize witnesses that the real XForms engine never
@@ -15,7 +14,7 @@
  *    comparison against NaN is false.
  *  - A non-relevant calculated node is blank, as in ODK.
  */
-import { E, type Expr, type IRClause, type IRVar } from "@branchwitness/core";
+import { E, type Expr, type IRClause, type IRVar } from "@branchwitness/core/browser";
 
 export interface CalcBind {
   id: string;
@@ -242,8 +241,9 @@ export function compileCalculatedBinds(binds: CalcBind[], hooks: CalcCompileHook
   const clauses: IRClause[] = [];
   const isEmpty = (id: string, domains: Map<string, Set<string>>): Expr | null => {
     const k = refKind(id);
-    if (!kind.has(id)) return k === "int" ? E.eq(E.var(id), E.int(0)) : E.eq(E.var(id), E.str(""));
-    if (k !== "enum") return null; // derived ints / free nodes: emptiness unknown, no NaN propagation
+    if (!kind.has(id)) return k === "int" ? E.eq(E.var(id), E.int(-1)) : E.eq(E.var(id), E.str(""));
+    if (k === "int") return E.eq(E.var(id), E.int(-1));
+    if (k !== "enum") return null; // free nodes: emptiness unknown, no NaN propagation
     const dom = domains.get(id)!;
     const opts = ["", ...NAN_LABELS].filter((l) => dom.has(l)).map((l) => E.eq(E.var(id), E.str(l)));
     return opts.length === 1 ? opts[0] : E.or(...opts);
@@ -303,12 +303,12 @@ export function compileCalculatedBinds(binds: CalcBind[], hooks: CalcCompileHook
   const derivedVars = new Map<string, IRVar>();
   for (const [id] of trees) {
     const k = kind.get(id)!;
-    if (k === "int") derivedVars.set(id, { name: id, type: "int", initial: 0, role: "derived" });
+    if (k === "int") derivedVars.set(id, { name: id, type: "int", min: -1, max: 120, initial: -1, role: "derived" });
     else if (k === "enum") {
       const dom = domains.get(id)!;
       derivedVars.set(id, { name: id, type: "enum", domain: ["", ...[...dom].filter((l) => l !== "").sort()], initial: "", role: "derived" });
     } else if (hooks.isNumericInput(id)) {
-      derivedVars.set(id, { name: id, type: "int", min: 0, max: 120, initial: 0, role: "derived" });
+      derivedVars.set(id, { name: id, type: "int", min: -1, max: 120, initial: -1, role: "derived" });
     } else {
       derivedVars.set(id, { name: id, type: "enum", domain: hooks.inputEnumDomain(id), initial: "", role: "derived" });
     }
@@ -324,7 +324,7 @@ export function compileCalculatedBinds(binds: CalcBind[], hooks: CalcCompileHook
     const rel = E.eq(E.var(bind.relVar), E.bool(true));
     let n = 0;
     push(id, n++, `${id} is blank when not relevant`, bind.nodeset,
-      E.implies(E.not(rel), k === "int" ? E.eq(E.var(id), E.int(0)) : E.eq(E.var(id), E.str(""))));
+      E.implies(E.not(rel), k === "int" ? E.eq(E.var(id), E.int(-1)) : E.eq(E.var(id), E.str(""))));
     for (const { guards, node } of leavesOf.get(id)!) {
       const g = (extra: Expr[] = []) => E.and(rel, ...guards, ...extra);
       if (k === "int") {
@@ -332,6 +332,11 @@ export function compileCalculatedBinds(binds: CalcBind[], hooks: CalcCompileHook
           push(id, n++, `${id} = ${node.v}`, bind.nodeset, E.implies(g(), E.eq(E.var(id), E.int(Math.trunc(node.v)))));
         } else if (node.k === "ref" && refKind(node.id) === "int") {
           push(id, n++, `${id} = ${node.id}`, bind.nodeset, E.implies(g(), E.eq(E.var(id), E.var(node.id))));
+        } else if (node.k === "opaque" && node.nanRule) {
+          const empty = anyEmpty(node.refs, domains);
+          if (empty) {
+            push(id, n++, `${id} is NaN (-1) when an operand is empty`, bind.nodeset, E.implies(g([empty]), E.eq(E.var(id), E.int(-1))));
+          }
         }
         continue;
       }

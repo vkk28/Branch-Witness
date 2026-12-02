@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build, boundaries, tests & CLI smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare WASM assets (Z3 gzip, rxform/rxeval WASM, WHO fixtures, COOP/COEP headers)
+        run: node scripts/prepare-wasm-assets.mjs
+
+      - name: Build all workspace packages and apps
+        run: pnpm build
+
+      - name: Core boundary isolation (0 domain imports)
+        run: pnpm lint:boundaries
+
+      - name: Unit, property and integration tests
+        run: pnpm test
+
+      - name: CLI scan / gate / repair smoke checks
+        run: pnpm test:cli-smoke

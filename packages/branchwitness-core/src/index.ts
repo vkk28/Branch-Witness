@@ -5,3 +5,5 @@ export * from "./z3-runtime.js";
 export * from "./solver.js";
 export * from "./worker-protocol.js";
 export * from "./ears-compiler.js";
+export * from "./repair-synthesis.js";
+export * from "./node-backend.js";

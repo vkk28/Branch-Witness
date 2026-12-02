@@ -9,9 +9,30 @@
 class CryptAudioEngine {
   private ctx: AudioContext | null = null;
   public enabled = true;
+  /**
+   * Audio stays silent until the visitor interacts (click, tap or key press), so the zero-click
+   * cold-boot Ghost Playtester animation never plays unsolicited sound and no AudioContext is
+   * created before a user gesture.
+   */
+  private armed = false;
+
+  constructor() {
+    if (typeof window === "undefined") return;
+    const arm = () => {
+      this.armed = true;
+      window.removeEventListener("pointerdown", arm, true);
+      window.removeEventListener("keydown", arm, true);
+    };
+    window.addEventListener("pointerdown", arm, true);
+    window.addEventListener("keydown", arm, true);
+  }
+
+  get isArmed(): boolean {
+    return this.armed;
+  }
 
   private ensureContext(): AudioContext | null {
-    if (!this.enabled || typeof window === "undefined") return null;
+    if (!this.enabled || !this.armed || typeof window === "undefined") return null;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

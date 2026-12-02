@@ -1014,3 +1014,148 @@ kbd {
   padding-top: 16px;
   border-top: 1px solid var(--rule);
 }
+
+/* ------------------------------------------------------------------ */
+/* Optional Cyanotype Night blueprint theme (header toggle).           */
+/* Architectural Blueprint Light above stays the default.              */
+/* ------------------------------------------------------------------ */
+:root[data-theme="cyanotype"] {
+  --page: #082340;
+  --surface: #0d2d53;
+  --sunken: #0a2747;
+  --ink: #eaf3ff;
+  --ink-2: #b8cde8;
+  --ink-3: #8faacd;
+  --rule: rgba(214, 232, 255, 0.16);
+  --rule-strong: rgba(214, 232, 255, 0.3);
+  --amber: #f4b860;
+  --amber-soft: rgba(244, 184, 96, 0.14);
+  --trace: #67e8f9;
+  --neg: #ff9a8f;
+  --neg-soft: rgba(255, 154, 143, 0.14);
+  --neg-ink: #ffc4bc;
+  --pos: #8be3b0;
+  --pos-soft: rgba(139, 227, 176, 0.14);
+  --pos-ink: #c8f3da;
+  color-scheme: dark;
+}
+:root[data-theme="cyanotype"] .btn {
+  background: #103560;
+  border-color: rgba(214, 232, 255, 0.34);
+  color: #eaf3ff;
+}
+:root[data-theme="cyanotype"] .btn:hover:not(:disabled) {
+  background: #164377;
+  border-color: rgba(214, 232, 255, 0.55);
+}
+:root[data-theme="cyanotype"] .sister-link {
+  background: #0b2849;
+}
+:root[data-theme="cyanotype"] .btn-primary {
+  background: #eaf3ff;
+  border-color: #eaf3ff;
+  color: #0b2a4e;
+}
+:root[data-theme="cyanotype"] .btn-primary:hover:not(:disabled) {
+  background: #cfe0f7;
+  border-color: #cfe0f7;
+}
+:root[data-theme="cyanotype"] .btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+}
+:root[data-theme="cyanotype"] .viewport {
+  background: #0b2a4e;
+}
+:root[data-theme="cyanotype"] .legend-rune,
+:root[data-theme="cyanotype"] .rune-num {
+  color: #0b2a4e;
+}
+:root[data-theme="cyanotype"] .tile-swatch {
+  border-color: rgba(214, 232, 255, 0.35);
+}
+:root[data-theme="cyanotype"] .tile-swatch.is-wall {
+  background: repeating-linear-gradient(-45deg, rgba(214, 232, 255, 0.35) 0 1px, #0a2442 1px 4px) !important;
+}
+:root[data-theme="cyanotype"] .drawer-backdrop {
+  background: rgba(2, 10, 22, 0.55);
+}
+:root[data-theme="cyanotype"] .brand-mark rect:first-child {
+  fill: #f4b860;
+}
+:root[data-theme="cyanotype"] .brand-mark rect:nth-child(2),
+:root[data-theme="cyanotype"] .brand-mark path {
+  stroke: #eaf3ff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Live repair synthesis                                               */
+/* ------------------------------------------------------------------ */
+.cands {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cand {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.cand.is-certified {
+  border-color: var(--pos);
+  background: var(--pos-soft);
+}
+.cand.is-cheat {
+  border-color: var(--neg);
+  background: var(--neg-soft);
+}
+.cand-badge {
+  justify-self: start;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.cand.is-certified .cand-badge {
+  color: var(--pos-ink);
+}
+.cand.is-cheat .cand-badge {
+  color: var(--neg-ink);
+}
+.cand-label {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.cand-meta {
+  grid-column: 1 / -1;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.cand-actions {
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  gap: 6px;
+}
+.cand-actions .btn {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.share-note {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  word-break: break-all;
+}

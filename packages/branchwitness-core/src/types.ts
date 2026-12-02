@@ -297,6 +297,41 @@ export interface DagRepairGateInput {
 
 export type RepairGateInput = BmcRepairGateInput | DagRepairGateInput;
 
+/** The defect a repair must remove, as reported by Core (input to MUS-guided repair proposals). */
+export type RepairDefect =
+  | {
+      mode: "bmc";
+      deadlock: BmcDeadlockResult;
+      mus: MUSResult;
+    }
+  | {
+      mode: "dag";
+      targetOutcomeId: string;
+      reach: DagReachabilityResult;
+      mus: MUSResult;
+    };
+
+/**
+ * One candidate repair proposed by an adapter (artifact-level edit) or by Core's
+ * IR-level fallback. Every proposal is verified by the 3-Check Repair Gate plus a
+ * concrete replay before it can be reported as certified.
+ */
+export interface RepairProposal<TArtifact = unknown> {
+  id: string;
+  /** Human description of the edit. */
+  label: string;
+  /** MUS clauseIds this edit relaxes. */
+  relaxedClauseIds: string[];
+  /** Relative edit size; lower is more surgical. Used only for ranking. */
+  cost: number;
+  /** Free-form strategy tag (e.g. "surgical", "naive"), shown to reviewers. */
+  strategy?: string;
+  /** Artifact-level edit; compiled with `adapter.compileToIR`. */
+  artifact?: TArtifact;
+  /** IR-level edit, used when no artifact edit is available. */
+  ir?: StateWorkflowIR;
+}
+
 /** Strict plug-in contract for all Domain Adapters. */
 export interface DomainAdapter<TArtifact, TInputStep, TTrace, TExport = unknown> {
   readonly id: string;
@@ -308,6 +343,24 @@ export interface DomainAdapter<TArtifact, TInputStep, TTrace, TExport = unknown>
   ): TInputStep[];
   replay(artifact: TArtifact, steps: TInputStep[]): Promise<TTrace> | TTrace;
   exportArtifact?(artifact: TArtifact): TExport;
+  /**
+   * Optional: turn each MUS clause of a defect into concrete artifact edits.
+   * Core verifies every proposal; adapters never decide whether a repair is valid.
+   */
+  proposeRepairs?(
+    artifact: TArtifact,
+    defect: RepairDefect,
+    ir: StateWorkflowIR
+  ): RepairProposal<TArtifact>[];
+  /**
+   * Optional: decide whether a concrete replay of a Check 2 witness is a genuine
+   * qualifying run in the real runtime (goal reached, protected milestones held).
+   */
+  isQualifyingReplay?(
+    artifact: TArtifact,
+    trace: TTrace,
+    context: { targetOutcomeId?: string; ir: StateWorkflowIR }
+  ): boolean;
 }
 
 /** Expression builder helpers to keep adapters concise and readable. */

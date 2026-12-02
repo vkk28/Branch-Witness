@@ -9,6 +9,12 @@
     "type": "git",
     "url": "https://github.com/vkk28/Branch-Witness"
   },
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },

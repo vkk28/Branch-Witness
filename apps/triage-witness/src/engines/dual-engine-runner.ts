@@ -8,7 +8,6 @@
  * to surface the real `ENGINE_SPLIT_DETECTED` divergence between `@getodk/xforms-engine` and `rxeval`.
  */
 
-import { loadForm } from "@getodk/xforms-engine";
 import {
   compareEngineTraces,
   type DifferentialReplayResult,
@@ -27,6 +26,21 @@ interface RxEvalWasmModule {
   default: (url?: string) => Promise<unknown>;
   replay_sequence_json: (xml: string, stepsJson: string, watchPathsJson: string) => string;
   rxeval_version: () => string;
+}
+
+type LoadForm = (typeof import("@getodk/xforms-engine"))["loadForm"];
+
+let odkEnginePromise: Promise<LoadForm> | null = null;
+
+/**
+ * Lazily loads @getodk/xforms-engine (~1 MB) in its own chunk so first paint ships only the app
+ * shell. The import starts the first time any replay or live interview needs the engine.
+ */
+export function loadOdkEngine(): Promise<LoadForm> {
+  if (!odkEnginePromise) {
+    odkEnginePromise = import("@getodk/xforms-engine").then((m) => m.loadForm);
+  }
+  return odkEnginePromise;
 }
 
 let rxformModPromise: Promise<RxFormWasmModule> | null = null;
@@ -132,7 +146,7 @@ const WATCHED_FIELDS = [
   WHO_BACKTRACK_PATHS.id10304_a,
 ];
 
-interface AnyOdkNode {
+export interface AnyOdkNode {
   nodeType: string;
   valueType?: string;
   currentState: {
@@ -145,7 +159,7 @@ interface AnyOdkNode {
   setValue?: (val: unknown) => unknown;
 }
 
-function indexOdkNodes(root: AnyOdkNode, map: Map<string, AnyOdkNode> = new Map()): Map<string, AnyOdkNode> {
+export function indexOdkNodes(root: AnyOdkNode, map: Map<string, AnyOdkNode> = new Map()): Map<string, AnyOdkNode> {
   if (root?.currentState?.reference) {
     map.set(root.currentState.reference, root);
   }
@@ -156,7 +170,7 @@ function indexOdkNodes(root: AnyOdkNode, map: Map<string, AnyOdkNode> = new Map(
   return map;
 }
 
-function formatOdkValue(node: AnyOdkNode | undefined): string {
+export function formatOdkValue(node: AnyOdkNode | undefined): string {
   if (!node) return "";
   // In ODK XForms semantics, a non-relevant node has blank effective value
   if (!node.currentState.relevant) return "";
@@ -167,6 +181,7 @@ function formatOdkValue(node: AnyOdkNode | undefined): string {
 }
 
 async function replayInOdkEngine(xml: string, steps: BacktrackStepSpec[]): Promise<EngineTrace> {
+  const loadForm = await loadOdkEngine();
   const t0 = performance.now();
   const loaded = await loadForm(xml);
   if (loaded.status === "failure") {
@@ -292,11 +307,12 @@ export async function replayWitnessInEngines(
 
   const skipped = Object.keys(inputs).filter((k) => !pathOf.has(k));
   const answers = Object.entries(inputs)
-    .filter(([k]) => pathOf.has(k))
+    .filter(([k, v]) => pathOf.has(k) && v !== "" && v !== -1)
     .sort(([a], [b]) => (orderOf.get(a) ?? 0) - (orderOf.get(b) ?? 0))
     .map(([k, v]) => ({ name: k, path: pathOf.get(k)!, value: String(v) }));
 
   const odk = async (): Promise<WitnessEngineReplay> => {
+    const loadForm = await loadOdkEngine();
     const t0 = performance.now();
     const loaded = await loadForm(xml);
     if (loaded.status === "failure") {

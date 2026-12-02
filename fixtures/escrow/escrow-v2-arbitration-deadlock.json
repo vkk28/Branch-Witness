@@ -1,0 +1,6 @@
+{
+  "id": "escrow-v2-arbitration-deadlock",
+  "version": "v2",
+  "refund": true,
+  "receipt": true
+}

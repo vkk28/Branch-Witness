@@ -11,6 +11,9 @@
  *   - All interactive features, MUS locks, Anti-Cheat Check 3 rejection, Kiro patch approval,
  *     live rxform 0.1.5 WASM .xlsx compilation, live @getodk/xforms-engine vs rxeval WASM split,
  *     and live Emergency Triage flowchart rule editing!
+ *   - Release features (scripts/e2e/release-features.e2e.mjs): zero-click boot in both apps, live
+ *     repair synthesis, share URLs, Cyanotype theme, Skeleton Explorer, live mini-interview,
+ *     Markdown report export, candidate patches, and the code-split entry chunk.
  */
 
 import { spawn } from "node:child_process";
@@ -18,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { runReleaseFeatureChecks } from "./e2e/release-features.e2e.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -268,6 +272,12 @@ async function main() {
     };
     await triagePage.close();
 
+    report.releaseFeatures = await runReleaseFeatureChecks(browser, {
+      cryptUrl: "http://127.0.0.1:4173/",
+      triageUrl: "http://127.0.0.1:4174/",
+      screenshotDir,
+    });
+
     const allChecks = [
       report.cryptLock.crossOriginIsolated,
       report.cryptLock.room1DetectedDeadlock,
@@ -292,6 +302,7 @@ async function main() {
       report.triageWitness.singleFormScanVerified,
       report.triageWitness.flowchartLiveRuleToggleVerified,
       report.triageWitness.pageErrors.length === 0,
+      report.releaseFeatures.passed,
     ];
     report.passed = allChecks.every(Boolean);
 
@@ -305,6 +316,11 @@ async function main() {
     if (!report.passed) {
       process.exitCode = 1;
     }
+  } catch (err) {
+    // Without this, process.exit() in finally would swallow the failure reason.
+    console.error("[Playwright E2E Error]", err);
+    report.error = err instanceof Error ? err.message : String(err);
+    report.passed = false;
   } finally {
     if (browser) await browser.close();
     cryptSrv.kill("SIGKILL");

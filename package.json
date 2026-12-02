@@ -2,7 +2,7 @@
   "name": "branchwitness",
   "version": "1.0.0",
   "private": true,
-  "description": "BranchWitness — Client-side Z3 WebAssembly formal verification skeleton powering TriageWitness (WHO 2022 Verbal Autopsy / XLSForm) and CryptLock (2D Dungeon Soft-Lock Studio).",
+  "description": "BranchWitness \u2014 Client-side Z3 WebAssembly formal verification skeleton powering TriageWitness (WHO 2022 Verbal Autopsy / XLSForm) and CryptLock (2D Dungeon Soft-Lock Studio).",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -16,6 +16,7 @@
     "node": ">=20.0.0",
     "pnpm": ">=9.0.0"
   },
+  "packageManager": "pnpm@12.10.1",
   "scripts": {
     "build": "pnpm -r --workspace-concurrency=1 build",
     "build:core": "pnpm --filter @branchwitness/core build",
@@ -30,7 +31,8 @@
     "lint:boundaries": "node scripts/check-core-boundaries.mjs",
     "verify:parity": "node scripts/verify-rxform-parity.mjs",
     "verify:e2e": "node scripts/run-playwright-e2e.mjs",
-    "audit:zero-dq": "node scripts/zero-dq-audit.mjs"
+    "audit:zero-dq": "node scripts/zero-dq-audit.mjs",
+    "test:cli-smoke": "node scripts/ci-cli-smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",
