@@ -1,6 +1,6 @@
 {
   "name": "@branchwitness/cli",
-  "version": "4.0.0",
+  "version": "1.0.0",
   "type": "module",
   "license": "MIT",
   "description": "Local and CI formal verification CLI (branchwitness diff | check | gate) with deterministic Z3 pthread teardown.",

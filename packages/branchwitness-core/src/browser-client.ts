@@ -6,6 +6,7 @@ import type {
   BlindDiffResult,
   BmcDeadlockResult,
   DagReachabilityResult,
+  DagReachabilityScanResult,
   RepairGateInput,
   RepairGateResult,
   StateWorkflowIR,
@@ -22,6 +23,7 @@ export class Z3WorkerClient {
     { resolve: (val: unknown) => void; reject: (err: Error) => void }
   >();
   private progressListeners = new Set<(p: Z3WorkerProgress) => void>();
+  private taskProgressListeners = new Map<number, (done: number, total: number) => void>();
   private readyPromise: Promise<{ initMs: number; crossOriginIsolated: boolean }> | null = null;
 
   constructor(private worker: Worker) {
@@ -31,6 +33,11 @@ export class Z3WorkerClient {
         for (const fn of this.progressListeners) fn(msg);
         return;
       }
+      if ("type" in msg && msg.type === "taskProgress") {
+        this.taskProgressListeners.get(msg.id)?.(msg.done, msg.total);
+        return;
+      }
+      this.taskProgressListeners.delete(msg.id);
       const entry = this.pending.get(msg.id);
       if (!entry) return;
       this.pending.delete(msg.id);
@@ -46,6 +53,7 @@ export class Z3WorkerClient {
       const err = new Error(`Z3 Worker error: ${ev.message}`);
       for (const entry of this.pending.values()) entry.reject(err);
       this.pending.clear();
+      this.taskProgressListeners.clear();
     };
   }
 
@@ -54,13 +62,14 @@ export class Z3WorkerClient {
     return () => this.progressListeners.delete(listener);
   }
 
-  private call<T>(req: RequestPayload): Promise<T> {
+  private call<T>(req: RequestPayload, onTaskProgress?: (done: number, total: number) => void): Promise<T> {
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, {
         resolve: resolve as (v: unknown) => void,
         reject,
       });
+      if (onTaskProgress) this.taskProgressListeners.set(id, onTaskProgress);
       this.worker.postMessage({ ...req, id });
     });
   }
@@ -81,6 +90,15 @@ export class Z3WorkerClient {
   ): Promise<DagReachabilityResult> {
     await this.init();
     return this.call({ type: "checkDagReachabilityAndMus", ir, outcomeId });
+  }
+
+  /** Reachability of every outcome in one DAG workflow (no baseline), with per-outcome progress. */
+  async scanDagReachability(
+    ir: StateWorkflowIR,
+    options?: { outcomeIds?: string[]; onProgress?: (done: number, total: number) => void }
+  ): Promise<DagReachabilityScanResult> {
+    await this.init();
+    return this.call({ type: "scanDagReachability", ir, outcomeIds: options?.outcomeIds }, options?.onProgress);
   }
 
   async discoverDagDivergences(

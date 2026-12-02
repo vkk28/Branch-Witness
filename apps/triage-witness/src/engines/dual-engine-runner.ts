@@ -15,6 +15,7 @@ import {
   type EngineStepSnapshot,
   type EngineTrace,
 } from "@branchwitness/core/browser";
+import { parseXFormXml } from "../adapter/xlsform-compiler";
 
 interface RxFormWasmModule {
   default: (url?: string) => Promise<unknown>;
@@ -254,6 +255,90 @@ async function replayInRxEvalWasm(xml: string, steps: BacktrackStepSpec[]): Prom
     steps: snapshots,
     elapsedMs: +(performance.now() - t0).toFixed(1),
   };
+}
+
+/** Result of replaying one Z3 witness (a set of answers) in one real XForm engine. */
+export interface WitnessEngineReplay {
+  engineLabel: string;
+  /** Whether the target question is relevant (shown) after all answers are entered. */
+  targetVisible: boolean;
+  /** Answered questions that ended up non-relevant, i.e. answers the form would discard. */
+  hiddenAnswered: string[];
+  /** Witness inputs with no matching bind in this form (not entered). */
+  skipped: string[];
+  elapsedMs: number;
+}
+
+/**
+ * Replays a Z3 witness in both real engines: answers are entered one at a time in form
+ * order (forward-fill), then the target's relevance and every answer's relevance are read.
+ */
+export async function replayWitnessInEngines(
+  xml: string,
+  inputs: Record<string, string | number | boolean>,
+  targetShortName: string
+): Promise<WitnessEngineReplay[]> {
+  const binds = parseXFormXml(xml).binds;
+  const pathOf = new Map<string, string>();
+  const orderOf = new Map<string, number>();
+  binds.forEach((b, i) => {
+    if (!pathOf.has(b.shortName)) {
+      pathOf.set(b.shortName, b.nodeset);
+      orderOf.set(b.shortName, i);
+    }
+  });
+  const targetPath = pathOf.get(targetShortName);
+  if (!targetPath) throw new Error(`Target ${targetShortName} not found in form`);
+
+  const skipped = Object.keys(inputs).filter((k) => !pathOf.has(k));
+  const answers = Object.entries(inputs)
+    .filter(([k]) => pathOf.has(k))
+    .sort(([a], [b]) => (orderOf.get(a) ?? 0) - (orderOf.get(b) ?? 0))
+    .map(([k, v]) => ({ name: k, path: pathOf.get(k)!, value: String(v) }));
+
+  const odk = async (): Promise<WitnessEngineReplay> => {
+    const t0 = performance.now();
+    const loaded = await loadForm(xml);
+    if (loaded.status === "failure") {
+      throw new Error(`@getodk/xforms-engine failed to load XForm: ${String(loaded.error)}`);
+    }
+    const nodeMap = indexOdkNodes(loaded.createInstance().root as unknown as AnyOdkNode);
+    for (const a of answers) {
+      const node = nodeMap.get(a.path);
+      if (!node) continue;
+      if (node.nodeType === "select" && typeof node.selectValue === "function") node.selectValue(a.value);
+      else if (typeof node.setValue === "function") {
+        node.setValue(node.valueType === "int" || node.valueType === "decimal" ? Number(a.value) : a.value);
+      }
+    }
+    return {
+      engineLabel: "@getodk/xforms-engine 1.1.1",
+      targetVisible: Boolean(nodeMap.get(targetPath)?.currentState.relevant),
+      hiddenAnswered: answers.filter((a) => !nodeMap.get(a.path)?.currentState.relevant).map((a) => a.name),
+      skipped,
+      elapsedMs: +(performance.now() - t0).toFixed(1),
+    };
+  };
+
+  const rxeval = async (): Promise<WitnessEngineReplay> => {
+    const mod = await loadRxEvalWasm();
+    const t0 = performance.now();
+    const steps = answers.map((a) => ({ label: a.name, sets: { [a.path]: a.value } }));
+    const watch = [targetPath, ...answers.map((a) => a.path)];
+    const rows = JSON.parse(mod.replay_sequence_json(xml, JSON.stringify(steps), JSON.stringify(watch))) as Array<{
+      relevant: Record<string, boolean>;
+    }>;
+    const last = rows[rows.length - 1]?.relevant ?? {};
+    return {
+      engineLabel: "milkway/rxeval 0.1.2 WASM",
+      targetVisible: Boolean(last[targetPath]),
+      hiddenAnswered: answers.filter((a) => !last[a.path]).map((a) => a.name),
+      skipped,
+      elapsedMs: +(performance.now() - t0).toFixed(1),
+    };
+  };
+
+  return Promise.all([odk(), rxeval()]);
 }
 
 export async function runLiveDualEngineBacktrackSplit(xmlV2: string): Promise<DifferentialReplayResult> {

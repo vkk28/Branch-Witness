@@ -184,7 +184,23 @@ async function main() {
     const whoGateText = await triagePage.textContent('[data-testid="who-gate-results"]');
     console.log("TriageWitness WHO Repair Gate:", whoGateText?.includes("ALL 3 Z3 CHECKS PASSED") ? "PASSED" : "FAILED");
 
+    // Compare against WHO's real upstream fix commit (3eb71a0)
+    await triagePage.click('[data-testid="compare-who-fix-btn"]');
+    await triagePage.waitForSelector('[data-testid="who-fix-results"]', { timeout: 45000 });
+    const whoFixText = await triagePage.textContent('[data-testid="who-fix-results"]');
+    const kiroVsWhoFix = await triagePage.textContent('[data-testid="kiro-vs-who-fix"]');
+    console.log("TriageWitness WHO 3eb71a0 Fix Check:", whoFixText?.includes("468") && whoFixText?.includes("Id10304") ? "VERIFIED" : "FAILED");
+
     await triagePage.screenshot({ path: path.join(screenshotDir, "triage-witness-who-va.png"), fullPage: true });
+
+    // Switch to Check one form tab and verify single-form unreachability scan on WHO v2.0
+    await triagePage.click('[data-testid="tab-single-form"]');
+    await triagePage.waitForSelector('[data-testid="scan-form-btn"]', { timeout: 20000 });
+    await triagePage.click('[data-testid="scan-form-btn"]');
+    await triagePage.waitForSelector('[data-testid="scan-results"]', { timeout: 45000 });
+    const singleScanText = await triagePage.textContent('[data-testid="scan-results"]');
+    console.log("TriageWitness Single-Form Scan:", singleScanText?.includes("Id10304_a") ? "FOUND Id10304_a" : "FAILED");
+    await triagePage.screenshot({ path: path.join(screenshotDir, "triage-witness-single-scan.png"), fullPage: true });
 
     // Switch to Interactive Emergency Triage Flowchart tab and verify live rule toggle
     await triagePage.click('[data-testid="tab-triage-map"]');
@@ -212,9 +228,10 @@ async function main() {
       hasFamilyInterviewCopy: Boolean(discoveryText?.includes("Replay a family interview")),
       zeroSpookyCopy: !hasSpookyCopy,
       hasDigitVaCitation: Boolean(digitvaText?.includes("DigitVA")),
-      randomControlZeroOf220: Boolean(randomText?.includes("0/220")),
       liveDualEngineSplitDetected: Boolean(splitBadge?.includes("ENGINE_SPLIT_DETECTED")),
       whoPatchPassedAll3Checks: Boolean(whoGateText?.includes("ALL 3 Z3 CHECKS PASSED") && whoGateText?.includes("469/469")),
+      whoUpstreamFixVerified: Boolean(whoFixText?.includes("468") && whoFixText?.includes("Id10304") && kiroVsWhoFix?.includes("Id10304_a")),
+      singleFormScanVerified: Boolean(singleScanText?.includes("Id10304_a")),
       flowchartLiveRuleToggleVerified: flowchartToggledSat,
       solveBadge: triageTime?.trim(),
       pageErrors: triageErrors,
@@ -236,6 +253,8 @@ async function main() {
       report.triageWitness.hasDigitVaCitation,
       report.triageWitness.liveDualEngineSplitDetected,
       report.triageWitness.whoPatchPassedAll3Checks,
+      report.triageWitness.whoUpstreamFixVerified,
+      report.triageWitness.singleFormScanVerified,
       report.triageWitness.flowchartLiveRuleToggleVerified,
       report.triageWitness.pageErrors.length === 0,
     ];

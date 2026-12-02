@@ -11,11 +11,13 @@
  */
 
 import type { Arith, Bool, Context, Solver } from "z3-solver";
-import { extractExprVars, sliceDagForOutcome } from "./slicer.js";
+import { extractExprVars, sliceDagForOutcome, type SlicedDag } from "./slicer.js";
 import type {
   BlindDiffResult,
   BmcDeadlockResult,
   DagReachabilityResult,
+  DagReachabilityScanResult,
+  DagUnreachableFinding,
   DivergenceFinding,
   Expr,
   GateCheckResult,
@@ -425,13 +427,8 @@ async function extractDeletionMinimalMus(
  * 1. Check DAG reachability for a single outcome and extract a deletion-minimal
  *    MUS if unreachable (UNSAT), or a minimized witness if reachable (SAT).
  */
-export async function checkDagReachabilityAndMus(
-  ir: StateWorkflowIR,
-  outcomeId: string
-): Promise<DagReachabilityResult> {
-  const { ctx } = await getZ3Runtime();
-  const t0 = performance.now();
-  const sliced = sliceDagForOutcome(ir, outcomeId);
+/** Encodes one sliced DAG cone plus its reach predicate into a fresh solver. */
+function buildSlicedReachSolver(ctx: Context, sliced: SlicedDag) {
   const { registry, domainConstraints } = buildVarRegistry(ctx, sliced.vars);
 
   const reachExpr = sliced.outcome.reachExpr ?? E.eq(E.var(sliced.outcome.varName), E.bool(true));
@@ -443,6 +440,40 @@ export async function checkDagReachabilityAndMus(
     solver.add(asBool(ctx, encodeExpr(ctx, registry, c.expr)));
   }
   solver.add(targetBool);
+  return { solver, registry, domainConstraints, reachExpr, targetBool };
+}
+
+/** Deletion-minimal MUS for a sliced cone whose reach predicate is already known UNSAT. */
+async function extractSlicedDagMus(
+  ctx: Context,
+  sliced: SlicedDag,
+  registry: VarRegistry,
+  domainConstraints: Bool[],
+  targetBool: Bool
+): Promise<MUSResult> {
+  const tracked = sliced.clauses
+    .filter((c) => c.trackForMus !== false)
+    .map((c) => ({
+      id: c.id,
+      label: c.label,
+      sourceRef: c.sourceRef,
+      constraint: asBool(ctx, encodeExpr(ctx, registry, c.expr)),
+    }));
+  const untracked = sliced.clauses
+    .filter((c) => c.trackForMus === false)
+    .map((c) => asBool(ctx, encodeExpr(ctx, registry, c.expr)));
+
+  return extractDeletionMinimalMus(ctx, [...domainConstraints, ...untracked, targetBool], tracked);
+}
+
+export async function checkDagReachabilityAndMus(
+  ir: StateWorkflowIR,
+  outcomeId: string
+): Promise<DagReachabilityResult> {
+  const { ctx } = await getZ3Runtime();
+  const t0 = performance.now();
+  const sliced = sliceDagForOutcome(ir, outcomeId);
+  const { solver, registry, domainConstraints, reachExpr, targetBool } = buildSlicedReachSolver(ctx, sliced);
 
   const status = await solver.check();
 
@@ -468,23 +499,7 @@ export async function checkDagReachabilityAndMus(
   }
 
   if (status === "unsat") {
-    const tracked = sliced.clauses
-      .filter((c) => c.trackForMus !== false)
-      .map((c) => ({
-        id: c.id,
-        label: c.label,
-        sourceRef: c.sourceRef,
-        constraint: asBool(ctx, encodeExpr(ctx, registry, c.expr)),
-      }));
-    const untracked = sliced.clauses
-      .filter((c) => c.trackForMus === false)
-      .map((c) => asBool(ctx, encodeExpr(ctx, registry, c.expr)));
-
-    const mus = await extractDeletionMinimalMus(
-      ctx,
-      [...domainConstraints, ...untracked, targetBool],
-      tracked
-    );
+    const mus = await extractSlicedDagMus(ctx, sliced, registry, domainConstraints, targetBool);
 
     return {
       outcomeId,
@@ -704,6 +719,96 @@ export async function discoverDagDivergences(
     unmodeled,
     totalSolveMs: +(performance.now() - t0).toFixed(2),
     scopeSummary: `DAG blind diff across ${sharedOutcomeIds.length} outcomes (${syntacticallyIdenticalSkipped} structurally identical, ${provenUnchangedCount} Z3-verified unchanged)`,
+  };
+}
+
+/**
+ * 2b. Single-artifact reachability scan — no baseline needed. Checks every outcome
+ *     (or a chosen subset) of one DAG workflow and reports those that no valid input
+ *     assignment can reach, each with a deletion-minimal MUS. Reachable outcomes are
+ *     reported by status only (no witness minimization), which keeps the scan fast.
+ */
+export async function scanDagReachability(
+  ir: StateWorkflowIR,
+  options?: { outcomeIds?: string[]; onProgress?: (done: number, total: number) => void }
+): Promise<DagReachabilityScanResult> {
+  const { ctx } = await getZ3Runtime();
+  const t0 = performance.now();
+  const ids = options?.outcomeIds ?? ir.outcomes.map((o) => o.id);
+  const outcomeById = new Map(ir.outcomes.map((o) => [o.id, o]));
+
+  const unreachable: DagUnreachableFinding[] = [];
+  const unknown: Array<{ outcomeId: string; label?: string }> = [];
+  let reachableCount = 0;
+
+  // Fast path: one incremental solver over the whole workflow. Every sliced cone's
+  // clauses are a subset of the whole workflow, so a SAT answer here is also a model of
+  // the cone and proves reachability. Anything else (UNSAT / UNKNOWN, or a globally
+  // inconsistent workflow) falls through to the authoritative per-cone check below,
+  // which also produces the MUS — results are identical to checking each cone alone.
+  const { registry: globalReg, domainConstraints: globalDc } = buildVarRegistry(ctx, ir.vars);
+  const global = new ctx.Solver();
+  for (const dc of globalDc) global.add(dc);
+  for (const c of ir.clauses) global.add(asBool(ctx, encodeExpr(ctx, globalReg, c.expr)));
+  const useGlobal = (await global.check()) === "sat";
+
+  for (let i = 0; i < ids.length; i++) {
+    const qStart = performance.now();
+
+    if (useGlobal) {
+      const outcome = outcomeById.get(ids[i]);
+      if (outcome) {
+        const reach = outcome.reachExpr ?? E.eq(E.var(outcome.varName), E.bool(true));
+        const lit = ctx.Bool.const(`__scan_target_${i}`);
+        global.add(ctx.Implies(lit, asBool(ctx, encodeExpr(ctx, globalReg, reach))));
+        if ((await global.check(lit)) === "sat") {
+          reachableCount++;
+          options?.onProgress?.(i + 1, ids.length);
+          continue;
+        }
+      }
+    }
+
+    const sliced = sliceDagForOutcome(ir, ids[i]);
+    const { solver, registry, domainConstraints, targetBool } = buildSlicedReachSolver(ctx, sliced);
+    const status = await solver.check();
+
+    if (status === "sat") {
+      reachableCount++;
+    } else if (status === "unsat") {
+      const mus = await extractSlicedDagMus(ctx, sliced, registry, domainConstraints, targetBool);
+      unreachable.push({
+        outcomeId: sliced.outcome.id,
+        label: sliced.outcome.label,
+        sourceRef: sliced.outcome.sourceRef,
+        verdict: "CONFIRMED_DEADLOCK",
+        mus,
+        coneStats: sliced.stats,
+        solveMs: +(performance.now() - qStart).toFixed(2),
+      });
+    } else {
+      unknown.push({ outcomeId: sliced.outcome.id, label: sliced.outcome.label });
+    }
+    options?.onProgress?.(i + 1, ids.length);
+  }
+
+  const unmodeled = ir.unmodeled ?? [];
+  const verdict =
+    unreachable.length > 0
+      ? "CONFIRMED_DEADLOCK"
+      : unknown.length > 0 || unmodeled.length > 0
+        ? "UNKNOWN_UNMODELED"
+        : "PROVEN_SAFE_SCOPED";
+
+  return {
+    verdict,
+    totalOutcomesChecked: ids.length,
+    reachableCount,
+    unreachable,
+    unknown,
+    unmodeled,
+    totalSolveMs: +(performance.now() - t0).toFixed(2),
+    scopeSummary: `DAG reachability scan across ${ids.length} outcomes (${reachableCount} reachable, ${unreachable.length} unreachable, ${unknown.length} unknown)`,
   };
 }
 

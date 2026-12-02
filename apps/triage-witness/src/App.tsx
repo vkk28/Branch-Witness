@@ -1,11 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, BookOpen, Lock, Play, RotateCcw, ShieldCheck, Terminal, Upload, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  BookOpen,
+  GitCompare,
+  Lock,
+  Play,
+  RotateCcw,
+  ScanSearch,
+  ShieldCheck,
+  Terminal,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   Z3WorkerClient,
   type BlindDiffResult,
   type DagReachabilityResult,
+  type DagReachabilityScanResult,
   type DifferentialReplayResult,
+  type DivergenceFinding,
   type RepairGateResult,
+  type ScalarValue,
   type Z3WorkerProgress,
 } from "@branchwitness/core/browser";
 import {
@@ -13,12 +28,14 @@ import {
   DEFAULT_EMERGENCY_TRIAGE_FLOW,
   type TriageFlowchartSpec,
 } from "./adapter/triage-flowchart";
-import { compileXFormXmlToIR } from "./adapter/xlsform-compiler";
+import { compileXFormXmlToIR, parseXFormXml, type ParsedXFormSummary } from "./adapter/xlsform-compiler";
 import {
   convertXlsxBytesInBrowser,
+  replayWitnessInEngines,
   runLiveDualEngineBacktrackSplit,
   runRandomSamplingControl,
   WHO_3_STEP_BACKTRACK,
+  type WitnessEngineReplay,
 } from "./engines/dual-engine-runner";
 
 interface LoadedWorkbookPair {
@@ -48,6 +65,175 @@ const OWNER_REVIEW_DIFF: Array<{ kind: "meta" | "del" | "add"; text: string }> =
 
 const WATCHED_ENGINE_FIELDS = ["Id10305", "Id10334", "Id10304_a"] as const;
 
+const TARGET_ID = "Id10304_a";
+
+/** Same one-line relevance change as OWNER_REVIEW_DIFF, applied to the v2.0 XForm text. */
+function buildOwnerReviewPatchXml(xmlAfter: string): string {
+  return xmlAfter.replace(
+    `relevant="selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"`,
+    `relevant="selected( /data/consented/illhistory/pregnancy_women/Id10304 ,'yes')"`
+  );
+}
+
+/** WHO's published fix for SwissTPH/WHO-VA#94 (byte-identical copy of the upstream workbook). */
+const WHO_FIX = {
+  sha: "3eb71a0cac7eb17ea571cf1b5b428d3b53b194b8",
+  short: "3eb71a0",
+  date: "13 Nov 2026",
+  fixtureUrl: "/fixtures/WHO_VA_2022_2_0_fix_3eb71a0.xlsx",
+  label: "WHO 2022 VA v2.0 + WHO fix 3eb71a0 (.xlsx)",
+  commitUrl: "https://github.com/SwissTPH/WHO-VA/commit/3eb71a0cac7eb17ea571cf1b5b428d3b53b194b8",
+  issueUrl: "https://github.com/SwissTPH/WHO-VA/issues/94",
+};
+
+interface CompiledForm {
+  label: string;
+  xml: string;
+  rxformMs: number;
+  bindCount: number;
+}
+
+interface WhoFixComparison {
+  fromRelease: BlindDiffResult;
+  fromKiroPatch: BlindDiffResult;
+  /** Whether Kiro's patch and WHO's fix use byte-identical `relevant` text for the target. */
+  targetExpressionMatches: boolean;
+  /** Minimized witness for the target in WHO's fixed form (complete, unlike a diff witness). */
+  targetWitness: DagReachabilityResult;
+  totalMs: number;
+}
+
+/** Reads an uploaded .xml as text, or converts an .xlsx with rxform WASM in the browser. */
+async function readFormFile(file: File): Promise<{ xml: string; elapsedMs: number }> {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (file.name.toLowerCase().endsWith(".xml")) {
+    return { xml: new TextDecoder().decode(buf), elapsedMs: 0 };
+  }
+  const conv = await convertXlsxBytesInBrowser(buf, file.name.replace(/\.[^.]+$/, ""));
+  return { xml: conv.xml, elapsedMs: conv.elapsedMs };
+}
+
+/** Short field name -> English question label, from the XForm's itext. */
+function labelsByShortName(summary: ParsedXFormSummary): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const b of summary.binds) {
+    if (b.label && !out[b.shortName]) out[b.shortName] = b.label;
+  }
+  return out;
+}
+
+const RELEASE_LABELS = {
+  before: "WHO 2022 Verbal Autopsy v1.1 (.xlsx)",
+  after: "WHO 2022 Verbal Autopsy v2.0 (.xlsx)",
+};
+
+/** The `relevant` attribute of a question's bind, by short field name. */
+function relevanceOf(xml: string, shortName: string): string | undefined {
+  return parseXFormXml(xml).binds.find((b) => b.shortName === shortName)?.relevant;
+}
+
+/** Plain-language reading of "v2.0 release -> WHO fix", derived only from the diff result. */
+function readWhoFix(diff: BlindDiffResult): string {
+  const target = diff.divergences.find((d) => d.outcomeId === TARGET_ID);
+  const others = diff.divergences.filter((d) => d.outcomeId !== TARGET_ID).map((d) => d.outcomeId);
+  const parts: string[] = [];
+  if (target?.kind === "BECAME_REACHABLE") {
+    parts.push(`WHO's fix makes ${TARGET_ID} reachable again, which is what issue #94 asked for.`);
+  } else if (!target) {
+    parts.push(`WHO's fix does not change ${TARGET_ID}.`);
+  } else {
+    parts.push(`WHO's fix changes ${TARGET_ID} (${target.kind}).`);
+  }
+  if (others.length > 0) {
+    parts.push(
+      `The same commit also changes when ${others.join(", ")} ${others.length === 1 ? "is" : "are"} asked. BranchWitness can't judge intent; it flags the change so a reviewer can confirm it.`
+    );
+  } else {
+    parts.push("Nothing else changes.");
+  }
+  parts.push(`${diff.provenUnchangedCount} of ${diff.totalOutcomesChecked} outcomes are proven unchanged.`);
+  return parts.join(" ");
+}
+
+/** Plain-language reading of "Kiro's patch -> WHO fix". */
+function readKiroVsWhoFix(diff: BlindDiffResult, sameExpression: boolean): string {
+  if (diff.divergences.some((d) => d.outcomeId === TARGET_ID)) {
+    return `Kiro's patch and WHO's fix treat ${TARGET_ID} differently in at least one modeled interview.`;
+  }
+  const others = diff.divergences.filter((d) => d.outcomeId !== TARGET_ID).map((d) => d.outcomeId);
+  const head =
+    `Kiro's patch and WHO's fix agree on ${TARGET_ID} in every modeled interview (Scoped Z3 UNSAT)` +
+    (sameExpression ? ", and both use the same relevance expression." : ", though their relevance expressions are written differently.");
+  return others.length === 0
+    ? `${head} No other outcome differs.`
+    : `${head} They differ only on ${others.join(", ")}, which WHO also changed and the patch left as it was.`;
+}
+
+function describeChange(d: DivergenceFinding): string {
+  if (d.kind === "BECAME_REACHABLE") return "can be asked again";
+  if (d.kind === "BECAME_UNREACHABLE") return "can no longer be asked";
+  return d.beforeValue && !d.afterValue
+    ? "asked under different conditions (example: asked before, not after)"
+    : !d.beforeValue && d.afterValue
+      ? "asked under different conditions (example: asked after, not before)"
+      : "asked under different conditions";
+}
+
+/** A witness as "question = answer" rows; labels are optional English question text. */
+const WitnessRows: React.FC<{
+  inputs: Record<string, ScalarValue>;
+  labels: Record<string, string>;
+}> = ({ inputs, labels }) => (
+  <>
+    {Object.entries(inputs).map(([name, value]) => {
+      const label = labels[name];
+      return (
+        <div key={name}>
+          <dt>
+            {label ?? <code>{name}</code>}
+            {label && !label.includes(`(${name})`) && (
+              <>
+                {" "}
+                <code>{name}</code>
+              </>
+            )}
+          </dt>
+          <dd>{String(value)}</dd>
+        </div>
+      );
+    })}
+  </>
+);
+
+/** One line per engine: did the replayed witness show the target, and were any answers discarded? */
+const EngineReplayLine: React.FC<{ replays: WitnessEngineReplay[] | null; expectVisible: boolean; target: string }> = ({
+  replays,
+  expectVisible,
+  target,
+}) => {
+  if (!replays) return <p className="replay-line note">Replaying these answers in both real engines…</p>;
+  return (
+    <ul className="replay-list">
+      {replays.map((r) => {
+        const agrees = r.targetVisible === expectVisible && r.hiddenAnswered.length === 0;
+        return (
+          <li key={r.engineLabel}>
+            <span className={`result ${r.targetVisible ? "is-pos" : "is-neg"}`}>
+              {r.targetVisible ? `${target} shown` : `${target} hidden`}
+            </span>
+            <span className="note">
+              {r.engineLabel} ·{" "}
+              {agrees ? "agrees with Z3" : <strong className="result is-neg">disagrees with Z3</strong>} ·{" "}
+              {r.hiddenAnswered.length === 0 ? "every answer stays relevant" : `discards ${r.hiddenAnswered.join(", ")}`}
+              {r.skipped.length > 0 ? ` · not in form: ${r.skipped.join(", ")}` : ""} · {r.elapsedMs} ms
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
 export const App: React.FC = () => {
   const workerClientRef = useRef<Z3WorkerClient | null>(null);
   const [wasmProgress, setWasmProgress] = useState<Z3WorkerProgress>({
@@ -64,7 +250,7 @@ export const App: React.FC = () => {
     typeof window !== "undefined" ? Boolean(window.crossOriginIsolated) : false
   );
 
-  const [activeTab, setActiveTab] = useState<"who-va" | "triage-map">("who-va");
+  const [activeTab, setActiveTab] = useState<"who-va" | "single-form" | "triage-map">("who-va");
   const [workbookPair, setWorkbookPair] = useState<LoadedWorkbookPair | null>(null);
   const [loadingForms, setLoadingForms] = useState(false);
   const [runningDiff, setRunningDiff] = useState(false);
@@ -76,6 +262,28 @@ export const App: React.FC = () => {
   const [patchGateResult, setPatchGateResult] = useState<RepairGateResult | null>(null);
   const [runningGate, setRunningGate] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
+
+  // Real Z3 witness for the finding, replayed in both engines on v1.1 and v2.0
+  const [fieldLabels, setFieldLabels] = useState<Record<string, string>>({});
+  const [witnessReplay, setWitnessReplay] = useState<{
+    before: WitnessEngineReplay[] | null;
+    after: WitnessEngineReplay[] | null;
+    error?: string;
+  } | null>(null);
+
+  // WHO's published fix (3eb71a0), loaded on demand
+  const [whoFixForm, setWhoFixForm] = useState<CompiledForm | null>(null);
+  const [whoFixComparison, setWhoFixComparison] = useState<WhoFixComparison | null>(null);
+  const [runningWhoFix, setRunningWhoFix] = useState(false);
+  const [whoFixError, setWhoFixError] = useState<string | null>(null);
+
+  // Single-form scan (no baseline)
+  const [scanSource, setScanSource] = useState<"before" | "after" | "who-fix" | "upload">("after");
+  const [scanUpload, setScanUpload] = useState<CompiledForm | null>(null);
+  const [scanResult, setScanResult] = useState<{ form: string; result: DagReachabilityScanResult } | null>(null);
+  const [scanProgress, setScanProgress] = useState<{ done: number; total: number } | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanLabels, setScanLabels] = useState<Record<string, string>>({});
 
   // Interactive Emergency Triage Flowchart live editor state
   const [triageFlow, setTriageFlow] = useState<TriageFlowchartSpec>(() =>
@@ -137,8 +345,8 @@ export const App: React.FC = () => {
 
         if (!cancelled) {
           setWorkbookPair({
-            beforeLabel: "WHO 2022 Verbal Autopsy v1.1 (.xlsx)",
-            afterLabel: "WHO 2022 Verbal Autopsy v2.0 (.xlsx)",
+            beforeLabel: RELEASE_LABELS.before,
+            afterLabel: RELEASE_LABELS.after,
             xmlBefore: c1.xml,
             xmlAfter: c2.xml,
             rxformBeforeMs: c1.elapsedMs,
@@ -160,10 +368,12 @@ export const App: React.FC = () => {
     const client = workerClientRef.current;
     if (!client || !workbookPair) return;
     setRunningDiff(true);
+    setWitnessReplay(null);
     try {
-      const { ir: irBefore } = compileXFormXmlToIR(workbookPair.xmlBefore, workbookPair.beforeLabel);
-      const { ir: irAfter } = compileXFormXmlToIR(workbookPair.xmlAfter, workbookPair.afterLabel);
-      const res = await client.discoverDagDivergences(irBefore, irAfter);
+      const before = compileXFormXmlToIR(workbookPair.xmlBefore, workbookPair.beforeLabel);
+      const after = compileXFormXmlToIR(workbookPair.xmlAfter, workbookPair.afterLabel);
+      setFieldLabels({ ...labelsByShortName(before.summary), ...labelsByShortName(after.summary) });
+      const res = await client.discoverDagDivergences(before.ir, after.ir);
       setDiffResult(res);
 
       // Run real 2-engine live backtracking scrubber (@getodk/xforms-engine vs rxeval WASM)
@@ -174,20 +384,108 @@ export const App: React.FC = () => {
       } finally {
         setRunningSplit(false);
       }
+
+      // Replay Z3's own witness for the first finding in both real engines, on both versions
+      const finding = res.divergences[0];
+      if (finding) {
+        setWitnessReplay({ before: null, after: null });
+        try {
+          const [replayBefore, replayAfter] = await Promise.all([
+            replayWitnessInEngines(workbookPair.xmlBefore, finding.witnessInputs, finding.outcomeId),
+            replayWitnessInEngines(workbookPair.xmlAfter, finding.witnessInputs, finding.outcomeId),
+          ]);
+          setWitnessReplay({ before: replayBefore, after: replayAfter });
+        } catch (err) {
+          setWitnessReplay({ before: null, after: null, error: err instanceof Error ? err.message : String(err) });
+        }
+      }
     } finally {
       setRunningDiff(false);
     }
   }, [workbookPair]);
+
+  /** Fetches and compiles WHO's fixed workbook once (rxform WASM, in the browser). */
+  const loadWhoFixForm = useCallback(async (): Promise<CompiledForm> => {
+    if (whoFixForm) return whoFixForm;
+    const resp = await fetch(WHO_FIX.fixtureUrl);
+    if (!resp.ok) throw new Error(`Could not load ${WHO_FIX.fixtureUrl} (${resp.status})`);
+    const conv = await convertXlsxBytesInBrowser(new Uint8Array(await resp.arrayBuffer()), "WHO_VA_2022_2_0_fix_3eb71a0");
+    const form: CompiledForm = {
+      label: WHO_FIX.label,
+      xml: conv.xml,
+      rxformMs: conv.elapsedMs,
+      bindCount: compileXFormXmlToIR(conv.xml, "WHO_VA_2022_2_0_fix_3eb71a0").summary.bindCount,
+    };
+    setWhoFixForm(form);
+    return form;
+  }, [whoFixForm]);
+
+  const handleCompareWithWhoFix = useCallback(async () => {
+    const client = workerClientRef.current;
+    if (!client || !workbookPair) return;
+    setRunningWhoFix(true);
+    setWhoFixError(null);
+    try {
+      const t0 = performance.now();
+      const fix = await loadWhoFixForm();
+      const fixCompiled = compileXFormXmlToIR(fix.xml, "WHO_VA_2022_2_0_fix_3eb71a0");
+      const { ir: releaseIR } = compileXFormXmlToIR(workbookPair.xmlAfter, "WHO_VA_2022_2_0");
+      const { ir: kiroIR } = compileXFormXmlToIR(
+        buildOwnerReviewPatchXml(workbookPair.xmlAfter),
+        "WHO_VA_2022_2_0_owner_review"
+      );
+      setFieldLabels((prev) => ({ ...labelsByShortName(fixCompiled.summary), ...prev }));
+      const fromRelease = await client.discoverDagDivergences(releaseIR, fixCompiled.ir);
+      const fromKiroPatch = await client.discoverDagDivergences(kiroIR, fixCompiled.ir);
+      const targetWitness = await client.checkDagReachabilityAndMus(fixCompiled.ir, TARGET_ID);
+      const kiroRel = relevanceOf(buildOwnerReviewPatchXml(workbookPair.xmlAfter), TARGET_ID);
+      setWhoFixComparison({
+        fromRelease,
+        fromKiroPatch,
+        targetExpressionMatches: kiroRel !== undefined && kiroRel === relevanceOf(fix.xml, TARGET_ID),
+        targetWitness,
+        totalMs: +(performance.now() - t0).toFixed(1),
+      });
+    } catch (err) {
+      setWhoFixError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRunningWhoFix(false);
+    }
+  }, [workbookPair, loadWhoFixForm]);
+
+  const handleScanForm = useCallback(async () => {
+    const client = workerClientRef.current;
+    if (!client || !workbookPair) return;
+    setScanError(null);
+    setScanResult(null);
+    setScanProgress({ done: 0, total: 0 });
+    try {
+      let form: { label: string; xml: string };
+      if (scanSource === "before") form = { label: workbookPair.beforeLabel, xml: workbookPair.xmlBefore };
+      else if (scanSource === "after") form = { label: workbookPair.afterLabel, xml: workbookPair.xmlAfter };
+      else if (scanSource === "who-fix") form = await loadWhoFixForm();
+      else if (scanUpload) form = scanUpload;
+      else throw new Error("Choose a .xlsx or .xml file to check first.");
+
+      const compiled = compileXFormXmlToIR(form.xml, form.label);
+      setScanLabels(labelsByShortName(compiled.summary));
+      const result = await client.scanDagReachability(compiled.ir, {
+        onProgress: (done, total) => setScanProgress({ done, total }),
+      });
+      setScanResult({ form: form.label, result });
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setScanProgress(null);
+    }
+  }, [workbookPair, scanSource, scanUpload, loadWhoFixForm]);
 
   const handleVerifyOwnerReviewPatch = useCallback(async () => {
     const client = workerClientRef.current;
     if (!client || !workbookPair) return;
     setRunningGate(true);
     try {
-      const patchedXml = workbookPair.xmlAfter.replace(
-        `relevant="selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes') and selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')"`,
-        `relevant="selected( /data/consented/illhistory/pregnancy_women/Id10304 ,'yes')"`
-      );
+      const patchedXml = buildOwnerReviewPatchXml(workbookPair.xmlAfter);
       const { ir: baselineIR } = compileXFormXmlToIR(workbookPair.xmlAfter, "WHO_VA_2022_2_0");
       const { ir: patchedIR } = compileXFormXmlToIR(patchedXml, "WHO_VA_2022_2_0_owner_review");
       const gate = await client.verifyRepairGate({
@@ -203,18 +501,23 @@ export const App: React.FC = () => {
     }
   }, [workbookPair]);
 
+  // Single-form upload for the "Check one form" tab
+  const handleScanUpload = async (file: File) => {
+    setScanError(null);
+    try {
+      const { xml, elapsedMs } = await readFormFile(file);
+      const { summary } = compileXFormXmlToIR(xml, file.name);
+      setScanUpload({ label: file.name, xml, rxformMs: elapsedMs, bindCount: summary.bindCount });
+      setScanSource("upload");
+      setScanResult(null);
+    } catch (err) {
+      setScanError(`Could not read ${file.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   // Upload custom .xlsx or .xml form pair
   const handleFileUpload = async (slot: "before" | "after", file: File) => {
-    const buf = new Uint8Array(await file.arrayBuffer());
-    let xml = "";
-    let elapsedMs = 0;
-    if (file.name.toLowerCase().endsWith(".xml")) {
-      xml = new TextDecoder().decode(buf);
-    } else {
-      const conv = await convertXlsxBytesInBrowser(buf, file.name.replace(/\.[^.]+$/, ""));
-      xml = conv.xml;
-      elapsedMs = conv.elapsedMs;
-    }
+    const { xml, elapsedMs } = await readFormFile(file);
     const { summary } = compileXFormXmlToIR(xml, file.name);
     setWorkbookPair((prev) => {
       const base: LoadedWorkbookPair = prev ?? {
@@ -233,6 +536,9 @@ export const App: React.FC = () => {
     });
     setDiffResult(null);
     setPatchGateResult(null);
+    setDualReplay(null);
+    setWitnessReplay(null);
+    setWhoFixComparison(null);
   };
 
   // Re-verify interactive emergency triage flowchart live in Z3 whenever edited
@@ -267,6 +573,9 @@ export const App: React.FC = () => {
   const primaryFinding = diffResult?.divergences[0] ?? null;
   const activeStep = WHO_3_STEP_BACKTRACK[activeStepIdx];
   const splitSteps = new Set(dualReplay?.splits.map((sp) => sp.stepIndex) ?? []);
+  const witnessEntries = Object.keys(primaryFinding?.witnessInputs ?? {});
+  const isWhoReleasePair =
+    workbookPair?.beforeLabel === RELEASE_LABELS.before && workbookPair?.afterLabel === RELEASE_LABELS.after;
 
   // Close the audit drawer with Escape
   useEffect(() => {
@@ -309,8 +618,16 @@ export const App: React.FC = () => {
               onClick={() => setActiveTab("who-va")}
               data-testid="tab-who-va"
             >
-              WHO 2022 Verbal Autopsy
-              <span className="tab-meta">.xlsx / .xml</span>
+              Compare two versions
+            </button>
+            <button
+              className="tab"
+              role="tab"
+              aria-selected={activeTab === "single-form"}
+              onClick={() => setActiveTab("single-form")}
+              data-testid="tab-single-form"
+            >
+              Check one form
             </button>
             <button
               className="tab"
@@ -319,8 +636,7 @@ export const App: React.FC = () => {
               onClick={() => setActiveTab("triage-map")}
               data-testid="tab-triage-map"
             >
-              Emergency Triage Flowchart
-              <span className="tab-meta">live rule editor</span>
+              Triage flowchart editor
             </button>
           </nav>
 
@@ -472,8 +788,18 @@ export const App: React.FC = () => {
                     <BookOpen size={13} strokeWidth={1.75} />
                     External clinical validation · DigitVA <code>digitva-13x</code>
                   </div>
-                  BranchWitness reproduced a behavior change independently documented by DigitVA, which overrode WHO VA
-                  2022 v2.0&apos;s <code>Id10304_a</code> relevance back to <code>selected(Id10304, &apos;yes&apos;)</code>.
+                  This defect is real and already documented. On 20 Sep 2026 the AIIMS New Delhi team behind DigitVA
+                  reported it upstream before adopting v2.0 (
+                  <a href={WHO_FIX.issueUrl} target="_blank" rel="noreferrer">
+                    SwissTPH/WHO-VA#94
+                  </a>
+                  ) and overrode <code>Id10304_a</code>&apos;s relevance back to{" "}
+                  <code>selected(Id10304, &apos;yes&apos;)</code> in their deployment. WHO shipped the same fix on{" "}
+                  {WHO_FIX.date} in commit{" "}
+                  <a href={WHO_FIX.commitUrl} target="_blank" rel="noreferrer">
+                    <code>{WHO_FIX.short}</code>
+                  </a>
+                  . BranchWitness finds it here without being told where to look.
                 </aside>
               </div>
             </section>
@@ -530,45 +856,40 @@ export const App: React.FC = () => {
                   {/* Side-by-side family interview replay */}
                   <div className="compare">
                     <div className="compare-col">
-                      <span className="verdict is-pos">Id10304_a ASKED</span>
+                      <span className="verdict is-pos">{primaryFinding.outcomeId} ASKED</span>
                       <h3 className="compare-title">Replay a family interview — WHO 2022 v1.1</h3>
                       <p className="compare-sub">
-                        Caregiver answering on behalf of a deceased 29-year-old woman (synthesized Z3 witness):
+                        A caregiver answering about the deceased. Z3 synthesized these {witnessEntries.length} answers;
+                        every other question is left blank.
                       </p>
-                      <dl className="qa">
-                        <div>
-                          <dt>
-                            Respondent consent (<code>Id10013</code>)
-                          </dt>
-                          <dd>yes</dd>
-                        </div>
-                        <div>
-                          <dt>
-                            Deceased adult female (<code>isAdult=1, Id10019</code>)
-                          </dt>
-                          <dd>female (29y)</dd>
-                        </div>
-                        <div>
-                          <dt>
-                            Sharp abdominal pain in first 3 months (<code>Id10304</code>)
-                          </dt>
-                          <dd>yes</dd>
-                        </div>
+                      <dl className="qa" data-testid="witness-answers">
+                        <WitnessRows inputs={primaryFinding.witnessInputs} labels={fieldLabels} />
                         <div className="qa-target">
-                          <dt>
-                            → Did she faint when she had sharp abdominal pain? (<code>Id10304_a</code>)
-                          </dt>
-                          <dd className="status is-pos">visible</dd>
+                          <dt>→ {fieldLabels[primaryFinding.outcomeId] ?? primaryFinding.outcomeId}</dt>
+                          <dd className="status is-pos">asked</dd>
                         </div>
                       </dl>
+                      <EngineReplayLine
+                        replays={witnessReplay?.before ?? null}
+                        expectVisible
+                        target={primaryFinding.outcomeId}
+                      />
+                      {witnessReplay?.error && <p className="replay-line note">Engine replay failed: {witnessReplay.error}</p>}
                     </div>
 
                     <div className="compare-col">
                       <span className="verdict is-neg">LOCKED OUT (UNSAT)</span>
                       <h3 className="compare-title">Replay a family interview — WHO 2022 v2.0</h3>
                       <p className="compare-sub">
-                        In forward-fill interview order, no valid caregiver answer sequence can ever display{" "}
-                        <code>Id10304_a</code>:
+                        The same answers in v2.0 leave <code>{primaryFinding.outcomeId}</code> hidden:
+                      </p>
+                      <EngineReplayLine
+                        replays={witnessReplay?.after ?? null}
+                        expectVisible={false}
+                        target={primaryFinding.outcomeId}
+                      />
+                      <p className="compare-sub" style={{ marginTop: 14 }}>
+                        And in forward-fill interview order, no valid caregiver answer sequence can ever display it:
                       </p>
 
                       {/* Deletion-minimal MUS */}
@@ -810,6 +1131,308 @@ export const App: React.FC = () => {
                 </p>
               </section>
             )}
+
+            {/* 05 — WHO's published fix (only meaningful for the bundled WHO release pair) */}
+            {isWhoReleasePair && (
+              <section className="sec" data-testid="who-fix-section">
+                <div className="sec-gutter">
+                  <span className="sec-num">05</span>
+                  <span className="sec-name">Upstream fix</span>
+                </div>
+                <div>
+                  <div className="sec-head">
+                    <div>
+                      <span className="verdict">
+                        SWISSTPH/WHO-VA · COMMIT {WHO_FIX.short.toUpperCase()} · {WHO_FIX.date.toUpperCase()}
+                      </span>
+                      <h2 className="h-section">Check WHO&apos;s published fix</h2>
+                      <p className="lede">
+                        WHO fixed{" "}
+                        <a href={WHO_FIX.issueUrl} target="_blank" rel="noreferrer">
+                          issue #94
+                        </a>{" "}
+                        in commit{" "}
+                        <a href={WHO_FIX.commitUrl} target="_blank" rel="noreferrer">
+                          <code>{WHO_FIX.short}</code>
+                        </a>
+                        . Compare that workbook with the v2.0 release and with Kiro&apos;s patch, across every modeled
+                        outcome.
+                      </p>
+                    </div>
+                    <button
+                      className="btn"
+                      disabled={!wasmReady || !workbookPair || runningWhoFix}
+                      onClick={() => void handleCompareWithWhoFix()}
+                      data-testid="compare-who-fix-btn"
+                    >
+                      <GitCompare size={14} strokeWidth={1.75} />
+                      {runningWhoFix ? "Comparing in Z3…" : "Compare with WHO's fix"}
+                    </button>
+                  </div>
+
+                  {whoFixError && (
+                    <p className="error-note" role="alert">
+                      {whoFixError}
+                    </p>
+                  )}
+
+                  {whoFixComparison && (
+                    <div data-testid="who-fix-results">
+                      <div className="gate-summary" style={{ marginTop: 22 }}>
+                        <h3 className="sub-h">v2.0 release → WHO fix {WHO_FIX.short}</h3>
+                        <span className="note mono">
+                          {whoFixComparison.fromRelease.provenUnchangedCount}/
+                          {whoFixComparison.fromRelease.totalOutcomesChecked} unchanged · Scoped Z3 UNSAT ·{" "}
+                          {whoFixComparison.totalMs} ms post-load
+                        </span>
+                      </div>
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>Question</th>
+                            <th>Change</th>
+                            <th>Example interview (Z3 witness, fixed form)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {whoFixComparison.fromRelease.divergences.map((d) => (
+                            <tr key={d.outcomeId}>
+                              <td>
+                                <div className="cell-title mono">{d.outcomeId}</div>
+                                <div className="cell-detail">{fieldLabels[d.outcomeId] ?? d.label}</div>
+                              </td>
+                              <td>
+                                <span className={`result ${d.kind === "BECAME_REACHABLE" ? "is-pos" : ""}`}>{d.kind}</span>
+                                <div className="cell-detail">{describeChange(d)}</div>
+                              </td>
+                              <td>
+                                {d.outcomeId === TARGET_ID && whoFixComparison.targetWitness.minimizedInputs ? (
+                                  <dl className="qa qa-compact">
+                                    <WitnessRows
+                                      inputs={whoFixComparison.targetWitness.minimizedInputs}
+                                      labels={fieldLabels}
+                                    />
+                                  </dl>
+                                ) : (
+                                  <span className="note">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <p className="reading">{readWhoFix(whoFixComparison.fromRelease)}</p>
+
+                      <h3 className="sub-h" style={{ marginTop: 26 }}>
+                        Kiro&apos;s patch → WHO fix {WHO_FIX.short}
+                      </h3>
+                      <p className="reading" data-testid="kiro-vs-who-fix">
+                        {readKiroVsWhoFix(whoFixComparison.fromKiroPatch, whoFixComparison.targetExpressionMatches)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+          </>
+        ) : activeTab === "single-form" ? (
+          <>
+            {/* 01 — Choose one form */}
+            <section className="sec">
+              <div className="sec-gutter">
+                <span className="sec-num">01</span>
+                <span className="sec-name">Form</span>
+              </div>
+              <div>
+                <h2 className="h-display">Find questions that can never be asked</h2>
+                <p className="lede">
+                  Checks one form on its own, with no earlier version to compare against. For every question, Z3 either
+                  finds an answer sequence that shows it or proves that none exists, and then gives the smallest set of
+                  rules that conflict.
+                </p>
+
+                <fieldset className="choices">
+                  <legend className="visually-hidden">Form to check</legend>
+                  {(
+                    [
+                      { key: "before" as const, label: workbookPair?.beforeLabel ?? "Baseline form" },
+                      { key: "after" as const, label: workbookPair?.afterLabel ?? "Updated form" },
+                      ...(isWhoReleasePair ? [{ key: "who-fix" as const, label: WHO_FIX.label }] : []),
+                      { key: "upload" as const, label: scanUpload ? scanUpload.label : "Your own form (.xlsx / .xml)" },
+                    ]
+                  ).map((opt) => (
+                    <label key={opt.key} className={`choice ${scanSource === opt.key ? "is-selected" : ""}`}>
+                      <input
+                        type="radio"
+                        name="scan-source"
+                        checked={scanSource === opt.key}
+                        onChange={() => setScanSource(opt.key)}
+                      />
+                      <span className="choice-label">{opt.label}</span>
+                      {opt.key === "upload" && (
+                        <span className="link-btn">
+                          <Upload size={13} strokeWidth={1.75} />
+                          {scanUpload ? "Replace" : "Choose file"}
+                          <input
+                            type="file"
+                            accept=".xlsx,.xml"
+                            className="visually-hidden"
+                            data-testid="scan-upload-input"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleScanUpload(f);
+                            }}
+                          />
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                </fieldset>
+
+                <div className="action-row">
+                  <button
+                    className="btn btn-primary"
+                    disabled={!wasmReady || !workbookPair || scanProgress !== null}
+                    onClick={() => void handleScanForm()}
+                    data-testid="scan-form-btn"
+                  >
+                    <ScanSearch size={14} strokeWidth={2} />
+                    {scanProgress
+                      ? `Checking ${scanProgress.done}/${scanProgress.total || "…"} questions…`
+                      : "Find unreachable questions"}
+                  </button>
+                  <span className="note">One Z3 query per question; a few seconds for a 470-question form (post-load).</span>
+                </div>
+                {scanProgress && scanProgress.total > 0 && (
+                  <div className="progress-track" style={{ maxWidth: 420 }}>
+                    <div
+                      className="progress-fill"
+                      style={{ width: `${Math.round((scanProgress.done / scanProgress.total) * 100)}%` }}
+                    />
+                  </div>
+                )}
+                {scanError && (
+                  <p className="error-note" role="alert">
+                    {scanError}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            {/* 02 — Result */}
+            {scanResult ? (
+              <section className="sec" data-testid="scan-results">
+                <div className="sec-gutter">
+                  <span className="sec-num">02</span>
+                  <span className="sec-name">Result</span>
+                </div>
+                <div>
+                  <span
+                    className={`verdict ${
+                      scanResult.result.unreachable.length > 0
+                        ? "is-neg"
+                        : scanResult.result.verdict === "PROVEN_SAFE_SCOPED"
+                          ? "is-pos"
+                          : ""
+                    }`}
+                  >
+                    {scanResult.result.verdict}
+                  </span>
+                  <h2 className="h-section">
+                    {scanResult.result.unreachable.length === 0
+                      ? `Every modeled question in ${scanResult.form} can be asked`
+                      : `${scanResult.result.unreachable.length} question${
+                          scanResult.result.unreachable.length === 1 ? "" : "s"
+                        } in ${scanResult.form} can never be asked`}
+                  </h2>
+
+                  <dl className="facts">
+                    <div>
+                      <dt>Questions checked</dt>
+                      <dd>{scanResult.result.totalOutcomesChecked}</dd>
+                    </div>
+                    <div>
+                      <dt>Can be asked</dt>
+                      <dd>{scanResult.result.reachableCount}</dd>
+                    </div>
+                    <div>
+                      <dt>Never asked</dt>
+                      <dd>
+                        {scanResult.result.unreachable.length}
+                        {scanResult.result.unknown.length > 0 && (
+                          <small>{scanResult.result.unknown.length} unknown (UNKNOWN_UNMODELED)</small>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Solve time</dt>
+                      <dd>
+                        {scanResult.result.totalSolveMs} ms
+                        <small>post-load, all questions</small>
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {scanResult.result.unreachable.length > 0 && (
+                    <ol className="dead-list">
+                      {scanResult.result.unreachable.map((u) => (
+                        <li key={u.outcomeId}>
+                          <div className="dead-head">
+                            <span className="cell-title mono">{u.outcomeId}</span>
+                            <span className="cell-detail">{scanLabels[u.outcomeId] ?? u.label}</span>
+                          </div>
+                          {u.mus && (
+                            <div className="core">
+                              <div className="core-head">
+                                <h4 className="core-title">
+                                  <Lock size={13} strokeWidth={2} />
+                                  {u.mus.clauses.length}-Clause Conflict Lock (Deletion-Minimal MUS)
+                                </h4>
+                                <span className="note mono">{u.solveMs} ms post-load</span>
+                              </div>
+                              <ol className="core-list">
+                                {u.mus.clauses.map((c, idx) => (
+                                  <li key={c.id}>
+                                    <span className="core-idx">{idx + 1}</span>
+                                    <div>
+                                      <div className="core-label">{c.label}</div>
+                                      <div className="core-ref">
+                                        {c.id} · {c.sourceRef}
+                                      </div>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ol>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+
+                  {scanResult.result.unknown.length > 0 && (
+                    <p className="reading">
+                      Z3 returned UNKNOWN for {scanResult.result.unknown.map((u) => u.outcomeId).join(", ")}. These are
+                      neither proven reachable nor proven unreachable.
+                    </p>
+                  )}
+
+                  <p className="note" style={{ marginTop: 18 }}>
+                    Scope: {scanResult.result.scopeSummary}. Covers the modeled XForm logic (relevance, calculates,
+                    forward-fill answering). Unsupported functions are left unconstrained, so an &ldquo;unreachable&rdquo;
+                    result stays sound.
+                  </p>
+                </div>
+              </section>
+            ) : (
+              <section className="sec is-empty">
+                <div className="sec-gutter">
+                  <span className="sec-num">02</span>
+                  <span className="sec-name">Result</span>
+                </div>
+                <p className="empty-note">Pick a form and run the check.</p>
+              </section>
+            )}
           </>
         ) : (
           /* Emergency triage flowchart: live rule editor */
@@ -983,7 +1606,13 @@ export const App: React.FC = () => {
               </dl>
 
               <h3 className="drawer-h">Latest typed proof output</h3>
-              <pre className="code">{JSON.stringify({ diffResult, dualReplay, patchGateResult }, null, 2)}</pre>
+              <pre className="code">
+                {JSON.stringify(
+                  { diffResult, witnessReplay, dualReplay, patchGateResult, whoFixComparison, scanResult },
+                  null,
+                  2
+                )}
+              </pre>
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
-# BranchWitness v4.0 — Cross-Surface Agent Guide (`AGENTS.md`)
+# BranchWitness — Cross-Surface Agent Guide (`AGENTS.md`)
 
-Welcome to **BranchWitness v4.0**, a client-side formal verification skeleton powered by **Z3 5.4.1 in WebAssembly**. This document is loaded alongside `.kiro/steering/` across Kiro IDE, Kiro CLI V3, and Kiro Crew.
+Welcome to **BranchWitness**, a client-side formal verification skeleton powered by **Z3 5.4.1 in WebAssembly**. This document is loaded alongside `.kiro/steering/` across Kiro IDE, Kiro CLI V3, and Kiro Crew.
 
 ## Core Architectural Invariant (Non-Negotiable)
 

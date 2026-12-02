@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
-const watchDir = "/Users/varunkashyap/Desktop/branchwitness-watch";
+const watchDir = process.env.BRANCHWITNESS_WATCH_DIR ?? path.resolve(rootDir, "../branchwitness-watch");
 
 const checks = [];
 const record = (id, label, passed, detail) => {
@@ -154,7 +154,7 @@ if (fs.existsSync(e2ePath)) {
 }
 record("DQ-09", "Playwright headless Chrome E2E verification (both apps)", e2eOk, e2eDetail);
 
-// 10. Companion Kiro Crew app at /Users/varunkashyap/Desktop/branchwitness-watch
+// 10. Companion Kiro Crew app (default: sibling ../branchwitness-watch or BRANCHWITNESS_WATCH_DIR)
 const crewAppJson = path.join(watchDir, "app.json");
 const crewLicense = path.join(watchDir, "LICENSE");
 const crewState = path.join(watchDir, "state/verified-shas.json");

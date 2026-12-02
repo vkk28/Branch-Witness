@@ -1,8 +1,8 @@
 {
   "name": "branchwitness",
-  "version": "4.0.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "BranchWitness v4.0 — Client-side Z3 WebAssembly formal verification skeleton powering TriageWitness (WHO 2022 Verbal Autopsy / XLSForm) and CryptLock (2D Haunted Dungeon Soft-Lock Studio).",
+  "description": "BranchWitness — Client-side Z3 WebAssembly formal verification skeleton powering TriageWitness (WHO 2022 Verbal Autopsy / XLSForm) and CryptLock (2D Dungeon Soft-Lock Studio).",
   "license": "MIT",
   "repository": {
     "type": "git",

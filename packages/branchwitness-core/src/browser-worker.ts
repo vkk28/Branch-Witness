@@ -10,6 +10,7 @@ import {
   checkBmcDeadlocksAndMus,
   checkDagReachabilityAndMus,
   discoverDagDivergences,
+  scanDagReachability,
   verifyRepairGate,
 } from "./solver.js";
 import type { Z3WorkerProgress, Z3WorkerRequest, Z3WorkerResponse } from "./worker-protocol.js";
@@ -168,6 +169,22 @@ export function attachZ3WorkerListener(): void {
       if (req.type === "checkDagReachabilityAndMus") {
         const result = await checkDagReachabilityAndMus(req.ir, req.outcomeId);
         post({ id: req.id, ok: true, type: "checkDagReachabilityAndMus", result });
+        return;
+      }
+
+      if (req.type === "scanDagReachability") {
+        let lastPost = 0;
+        const result = await scanDagReachability(req.ir, {
+          outcomeIds: req.outcomeIds,
+          onProgress: (done, total) => {
+            const now = performance.now();
+            if (done === total || now - lastPost > 100) {
+              lastPost = now;
+              post({ type: "taskProgress", id: req.id, done, total });
+            }
+          },
+        });
+        post({ id: req.id, ok: true, type: "scanDagReachability", result });
         return;
       }
 

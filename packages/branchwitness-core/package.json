@@ -1,6 +1,6 @@
 {
   "name": "@branchwitness/core",
-  "version": "4.0.0",
+  "version": "1.0.0",
   "type": "module",
   "license": "MIT",
   "description": "100% domain-agnostic Z3 WebAssembly formal verification skeleton (StateWorkflowIR, quotient/cone slicer, blind diff, two-phase soft-lock + deletion-minimal MUS, 3-check non-vacuous repair gate).",

@@ -1,79 +1,59 @@
-# BranchWitness v4.0 — Devpost Submission Write-Up
+# BranchWitness — Devpost Submission
 
-**Tagline:** Client-side Z3 WebAssembly formal verification skeleton catching 5-move dungeon soft-locks, AI "door-deleting cheats," and a real 470-rule WHO Verbal Autopsy regression—in milliseconds, for \$0.
-
-**Target Tracks:** Kiroween 2026 — **1st Place Overall (\$30,000)** · **Best Skeleton Crew (\$5,000)** · **Best Kiro Crew App** · **Best Demo**
+**Tagline:** Client-side Z3 WebAssembly formal verification skeleton catching unreachable questions in 470-rule WHO medical surveys and soft-locks in 2D puzzle dungeons — locally in the browser, for \$0.
 
 **Repositories:**
-- Core Monorepo + Both Standalone Apps + Kiro Power: https://github.com/vkk28/Branch-Witness
-- Companion Kiro Crew App (`branchwitness-watch`): https://github.com/vkk28/branchwitness-watch (`app.json` + MIT `LICENSE` at root)
+- Core skeleton, both standalone web apps, CLI, MCP server, and Kiro Power: https://github.com/vkk28/Branch-Witness
+- Companion Kiro Crew app (`branchwitness-watch`): https://github.com/vkk28/branchwitness-watch
+
+*(Add your deployed Cloudflare Pages live URLs for TriageWitness and CryptLock here before submitting.)*
 
 ---
 
 ## Inspiration
 
-An AI coding agent generates a Zelda-style haunted puzzle dungeon—and silently traps the player forever in 5 moves behind a One-Way Bone Gate. Meanwhile, a global public-health standards team updates the 470-rule **World Health Organization 2022 Verbal Autopsy (VA)** medical survey from `v1.1` to `v2.0`—and silently makes a critical maternal-mortality follow-up question (`Id10304_a`: *"Did she faint when she had the sharp abdominal pain?"*) mathematically unreachable in forward-fill interviews.
+Teams maintaining large surveys on ODK and KoboToolbox for public health and humanitarian work rely on hundreds of interdependent skip-logic rules. Random testing cannot tell the difference between a rare path and an impossible one; a formal proof can.
 
-Random testing misses both. Worse, when you ask an unconstrained AI agent to "fix" the dungeon soft-lock, it can **cheat**—simply deleting the locked Exit Gate so the player sprints straight to Exit while bypassing the puzzle's progression requirements (`Altar Relic`).
+That exact failure happened in the official World Health Organization 2022 Verbal Autopsy (VA) survey. When WHO updated the 470-rule instrument from `v1.1` to `v2.0`, a maternal-mortality follow-up question (`Id10304_a`: *"Did she faint when she had the sharp abdominal pain?"*) silently became mathematically impossible to reach in forward-fill interviews. On 20 Sept 2026, the AIIMS New Delhi team behind DigitVA discovered the lockout by hand before adopting `v2.0`, filed [SwissTPH/WHO-VA#94](https://github.com/SwissTPH/WHO-VA/issues/94), and overrode the rule in their field deployment (`digitva-13x`). WHO shipped the fix on 13 Nov 2026 in commit [`3eb71a0`](https://github.com/SwissTPH/WHO-VA/commit/3eb71a0cac7eb17ea571cf1b5b428d3b53b194b8).
 
-Underneath, both defects are the **exact same mathematical problem**: reachability, inescapable deadlocks, minimal unsatisfiable cores (MUS), and non-vacuous repair gating over branching state workflows.
+The exact same mathematical structure shows up in game level design: a top-down puzzle room with levers, keys, and one-way gates looks solvable until a player takes a wrong sequence and becomes permanently trapped — and a naive automated fix can eliminate the trap by deleting a locked door and bypassing a required progression item.
 
 ## What It Does
 
-**BranchWitness v4.0** is a **100% client-side, \$0-runtime formal verification skeleton** (`@branchwitness/core`) powered by **Microsoft's Z3 5.4.1 SMT solver compiled to WebAssembly**. With **zero domain imports** inside the core package (enforced by an AST check on every save), the exact same solver engine powers two radically distinct standalone browser applications plus an autonomous Kiro Crew watcher:
+BranchWitness is a client-side formal verification skeleton (`@branchwitness/core`) powered by Microsoft's Z3 5.4.1 SMT solver compiled to WebAssembly. The core package maintains zero domain imports (enforced by an AST boundary check) and drives two standalone browser applications plus a 58-line escrow starter adapter (`templates/custom-adapter`) and a companion Kiro Crew watcher:
 
-1. **Standalone App 2 — `CryptLock` (Architectural Blueprint 2D Dungeon Studio):**
-   - Immediately playable in 3 seconds with **WASD / Arrow Keys** and procedural **WebAudio SFX** (stone footsteps, lever grind, bone-gate slam, key chime, spectral proof chords).
-   - Click **`Exorcise Soft-Lock`** to run Z3 WASM over the room's quotient-zone graph (`63 tiles → 4 macro-zones`), animate a translucent cyan **Ghost Playtester** walking the concrete A*-expanded trap trace at 60 fps, and illuminate the **glowing amber 3-Rune Contradiction Lock** (a deletion-minimal MUS where dropping any single rune restores a path to Exit).
-   - **Live Anti-Cheat Showcase:** Test the naive **"Door-Deleting AI Cheat"** side-by-side against Kiro `flow-patcher`'s surgical repair. Z3's 3-Check Repair Gate passes Check 1 (`UNSAT` zero soft-locks) and Check 2 (`SAT` Exit reachable), then **catches and rejects the AI cheat on Check 3 in ~24 ms (`SAT` witness sprinting straight to Exit without touching the Altar Relic)**—while approving Kiro's northern return arch with **`UNSAT / SAT / UNSAT`**.
-   - **Live Judge Tile Editor:** Click any tile to drop walls, one-way bone gates, or crumbling bridges on *Room 3 — The Verified Sanctum* and watch Z3 re-prove or catch your new trap live in Chrome.
+### 1. TriageWitness (`apps/triage-witness`) — ODK / WHO 2022 VA & Single-Form Verifier
+- **Blind differential discovery:** Compiles unmodified official WHO 2022 VA `v1.1` and `v2.0` `.xlsx` workbooks directly in the browser via patched `milkway/rxform` 0.1.5 WASM (470/470 bind parity vs `pyxform 4.5.0`). With no target field supplied, Z3 finds `Id10304_a`, proves the other 469 binds unchanged in the modeled DAG, and extracts the deletion-minimal 3-clause conflict lock in ~23–25 ms post-load.
+- **Real dual-engine family-interview replay:** Displays the actual 6-answer witness Z3 synthesized (`Id10013=yes`, `Id10019=undetermined`, `Id10304=yes`, `Id10313=yes`, `Id10314=no`, `age_group=adult`) and replays it live in both `@getodk/xforms-engine 1.1.1` and `milkway/rxeval 0.1.2 WASM` — confirming both engines show `Id10304_a` on `v1.1` and hide it on `v2.0`.
+- **Verifying WHO's published fix (`3eb71a0`):** Compares `v2.0` against WHO's byte-identical upstream workbook at commit `3eb71a0`. TriageWitness proves `Id10304_a` is reachable again and 468 of 470 questions are unchanged — and unexpectedly catches that WHO's commit also altered when `Id10304` (the pain question itself) is asked, flagging that side effect for human review. Comparing Kiro's surgical patch against WHO's fix shows they use the identical expression on `Id10304_a` and differ only on `Id10304`.
+- **Single-form unreachability scan (`Check one form` tab & `branchwitness scan`):** Any ODK or KoboToolbox form author can upload a single `.xlsx` or `.xml` form (no before/after pair required) and scan every question for dead branches (~3 s for all 470 WHO binds).
+- **Live dual-engine backtracking split & flowchart sandbox:** Replays a 3-step caregiver edit live in both engines to surface an `ENGINE_SPLIT_DETECTED` disagreement where `rxeval` retains a stale non-relevant value (`Id10334=yes`) that `@getodk/xforms-engine` clears, plus an editable Emergency Triage flowchart whose skip rules re-verify live in under 25 ms post-load.
 
-2. **Standalone App 1 — `TriageWitness` (Clinical Editorial Light Theme — WHO 2022 Verbal Autopsy & Emergency Triage):**
-   - Opens pre-loaded with the unmodified official **WHO 2022 Verbal Autopsy `v1.1` and `v2.0` `.xlsx` workbooks (`470` binds each)**, compiled live in Chrome via our patched **`milkway/rxform` 0.1.5 WASM** (`470/470` bind parity vs `pyxform 4.5.0`). Also supports drag-and-drop custom `.xlsx`/`.xml` files AND an **Interactive Emergency Triage Flowchart** with live clickable skip-logic rules.
-   - Click **`Find affected interviews`** (supplying zero target question): Z3 encodes all 470 binds plus 41 `<bind calculate>` equations, slices to the 66-variable dependency cone, blindly pinpoints **`Id10304_a`** (*"Did she faint when she had the sharp abdominal pain?"*), proves **469/470 other binds unchanged (DAG scope)**, extracts the **deletion-minimal 3-Clause Conflict Lock in ~23.8 ms post-load**, and cites **DigitVA (`digitva-13x`)**, which independently overrode `Id10304_a` in clinical field deployments.
-   - Replays a domain-respectful **side-by-side family interview** (a caregiver answering on behalf of a deceased 29-year-old woman—strictly zero spooky metaphors on clinical mortality instruments).
-   - Runs a **Live 3-Step Dual-Engine Backtracking Scrubber** executing **both real `@getodk/xforms-engine 1.1.1` AND real `milkway/rxeval 0.1.2 WASM`** live in Chrome—capturing a real **`ENGINE_SPLIT_DETECTED`** divergence on Step 2 where `rxeval` leaks a stale non-relevant `Id10334 = yes` value and unexpectedly reveals `Id10304_a`.
-   - Presents Kiro `flow-patcher`'s **Owner-Review Patch Preview**, proving all 3 Z3 checks pass (`UNSAT` / `SAT` / `UNSAT`, all `469/469` unrelated WHO binds preserved).
+### 2. CryptLock (`apps/crypt-lock`) — Architectural Blueprint 2D Dungeon Studio
+- Playable immediately with WASD / Arrow keys and procedural WebAudio SFX, plus a live tile editor.
+- Translates a 2D dungeon tilemap into a quotient-zone state machine (`StateWorkflowIR` in `bmc` mode), detects reachable soft-locks, animates Z3's concrete trap trace (the Ghost Playtester, 9 grid moves on Room 1), and highlights the deletion-minimal 3-rune contradiction causing the trap.
+- **3-Check Anti-Cheat Repair Gate:** Tests an adversarial control fixture (`room1-naive-cheat.json`, which deletes the locked Exit Gate to remove the soft-lock) alongside Kiro's surgical repair (`room1-kiro-repaired.json`). The control fixture passes Check 1 (zero soft-locks) and Check 2 (Exit reachable), then fails Check 3 (`CONFIRMED_SPEC_VIOLATION`) with a concrete counterexample reaching Exit without collecting the mandatory Altar Relic — while Kiro's repair passes all three checks (`UNSAT` / `SAT` / `UNSAT`).
 
-3. **Companion Kiro Crew App — `branchwitness-watch`:**
-   - A resident, stateful Kiro Crew 0.14.0 app (`app.json` + MIT `LICENSE` + scheduled cron + dashboard UI card) that tracks last-verified commit/tag SHAs for **`SwissTPH/WHO-VA`** (even picking up WHO's real upstream `3eb71a0` commit on `Id10304`) and **`vkk28/Branch-Witness`**, runs scheduled Z3 verification scans via `@branchwitness/cli` & `@branchwitness/mcp`, and posts deletion-minimal MUS alerts.
+### 3. BranchWitness Watch (`vkk28/branchwitness-watch`) — Companion Kiro Crew App
+- Resident Kiro Crew app (`app.json` + MIT `LICENSE` at root) tracking `SwissTPH/WHO-VA` and `vkk28/Branch-Witness`.
+- On upstream changes in `SwissTPH/WHO-VA`, downloads the actual workbook at the new commit and previous verified commit, runs Z3 `diff` and `scan`, clears resolved alerts (marking `Id10304_a` as fixed upstream at `3eb71a0`), and surfaces active findings and repair-gate status in its embedded Kiro Crew dashboard card.
 
----
+## How We Built It (and How We Used Kiro)
 
-## How We Built It (And How We Used Kiro Across IDE, CLI V3, and Crew)
+BranchWitness is built around three non-overlapping Kiro surfaces:
 
-Every Kiro surface in BranchWitness v4.0 plays a distinct, non-overlapping systems role (we intentionally skipped Kiro Web to avoid checkbox tourism):
+- **Kiro CLI V3 (`kiro-cli`):** Generated the core specs under `.kiro/specs/`, authored the 310-run `fast-check` oracle suite (`packages/branchwitness-core/tests/oracle.pbt.test.ts`), and enforces `PreToolUse` (`exit 2` blocking unauthorized edits to specs, hooks, and baseline fixtures) and `Stop` hooks wired to `branchwitness gate` so repairs that fail Check 3 cannot complete. Connects to our 5-tool `@branchwitness/mcp` server and `power/plugin.json` Kiro Power.
+- **Kiro IDE:** Authored the `custom-adapter-reference` (58-line escrow adapter + 200-run BFS oracle suite) and `room2-bridge-lever-softlock-fix` specs, ran the pre-release audit (`benchmarks/KIRO_IDE_REVIEW.md`), and led the light-theme UI/UX redesign.
+- **Kiro Crew (`kirocrew`):** Runs `branchwitness-watch` on a schedule with stateful SHA watermarks, real upstream workbook diffing, Memory lessons, and a Conductor Mode audit (`benchmarks/KIROCREW_CONDUCTOR_AUDIT.md`).
 
-- **Kiro CLI V3 (`kiro-cli` — Synchronous Fail-Closed Formal Gate):**
-  - Connected directly to our 5-tool deterministic **`@branchwitness/mcp`** server (`compile_ears_or_bugfix_spec`, `discover_divergences`, `check_deadlocks_and_mus`, `replay_witness`, `verify_repair_gate`), also packaged as an **Agent Plugins 1.0 Kiro Power** (`power/plugin.json`).
-  - Generated all five `.kiro/specs/` artifacts: Feature Specs (`requirements.md`, `design.md`, `tasks.md`) plus two **2026 Kiro Bugfix Specs (`bugfix.md`)** whose 3-part schema (*Current Behavior* / *Expected Behavior* / *Unchanged Behavior*) maps **1-to-1 into our 3-Check Z3 Repair Gate** (`UNSAT` / `SAT` / `UNSAT`).
-  - Authored and executed our **`fast-check` Correctness Property suite** (`packages/branchwitness-core/tests/oracle.pbt.test.ts`), proving **Z3 ≡ Exhaustive BFS State-Graph Oracle** across `110` random mini-workflows, **Z3 ≡ Exhaustive Truth-Table Oracle** across `110` random DAG forms, **100% MUS deletion-minimality** across `50` workflows, and **3-Check Anti-Cheat Gate soundness** across `40+` mutations (`285/285` runs passed, 0 failures).
-  - Enforced **Unified v1 Hooks** on `.kiro/agents/flow-patcher.json`: `PostFileSave` AST core boundary guard, `PreToolUse` (`exit 2`) blocking unauthorized writes to `.kiro/specs/`, `.kiro/hooks/`, and baseline fixtures, and `Stop` (`exit 2`) running `branchwitness gate` to reject door-deleting cheats automatically.
-  - Executed `/exorcise-deadlock` end-to-end, producing verified surgical repairs (`room1-kiro-repaired.json` and `WHO_VA_2022_2_0_kiro_review.xml`) with committed verbatim transcripts and JSON receipts in `benchmarks/`.
-- **Kiro Crew (`kirocrew` — Resident Stateful Upstream Watcher & Conductor Audit):**
-  - Built, installed (`kirocrew app install`), narrowly trusted (`agent.apps_trusted`), enabled (`kirocrew app enable branchwitness-watch`), verified via `kirocrew doctor`, and ran live scheduled cron (`06a16f06`), live Kiro Crew Chat (building `room2-bridge-trap.json` + `room2-bridge-repaired.json` and saving two Kiro Crew Memory lessons), and live **Conductor Mode** audit (`benchmarks/KIROCREW_CONDUCTOR_AUDIT.md`) persisting SHA watermarks in `state/verified-shas.json` across `SwissTPH/WHO-VA` and `vkk28/Branch-Witness`.
-- **Kiro IDE (Interactive Spec Authoring, Starter Adapter & Pre-Release Review):**
-  - Loads `.kiro/steering/` (`always` honesty guardrails, `fileMatch` core isolation & WASM worker rules, `manual` `#release-audit.md`), `.kiro/skills/` (`/exorcise-deadlock`, `/author-adapter`), and visual Specs pane.
-  - Authored `.kiro/specs/custom-adapter-reference/` (58-line `@branchwitness/core`-only escrow adapter + 200-run `fast-check` BFS oracle suite), `.kiro/specs/room2-bridge-lever-softlock-fix/` + Room 2 tests, and closed every finding in `benchmarks/KIRO_IDE_REVIEW.md`—including encoding all 41 WHO `<bind calculate>` equations so Z3's unedited Check 2 witness replays directly with `relevant: true, qualifies: true` in real `rxeval 0.1.2 WASM` (`47/47` Vitest tests, `10/10` Zero-DQ audit).
+## Challenges & Real Bugs Caught Along the Way
 
----
-
-## Challenges We Ran Into & Solved
-
-1. **Achieving 470/470 XLSForm Parity in Rust/WASM:** Upstream `milkway/rxform 0.1.5` (`06a3d46f`) dropped `required` attributes on `begin_group` sections. We patched `Section.required` across `model.rs`, `parser.rs`, `validate.rs`, and `xform.rs`, verified **470/470 exact bind parity (0 mismatches)** against `pyxform 4.5.0` on both WHO VA workbooks, and compiled to a **438 KB gzipped** WASM binary.
-2. **Cloudflare Pages 25 MiB Limit & Browser Threads:** Raw `z3-built.wasm` is 37.39 MB, exceeding Cloudflare Pages' 25 MiB file cap. We pre-compress `z3-built.wasm.gz` down to **8.53 MiB (8.94 MB)**, serve it alongside unbundled `z3-built.js` with COOP/COEP `_headers` (`crossOriginIsolated === true`), and stream-decompress via `DecompressionStream('gzip')` inside a dedicated `@branchwitness/core` Web Worker with an honest cold-load progress bar.
-3. **Node CLI Pthread Hangs & Parallel MCP Collisions:** Z3 5.4.1 spawns background Emscripten pthreads that hang Node CLI processes and Kiro hooks unless `await killThreads(api.em)` is explicitly called. And during our very first Kiro CLI V3 run, Kiro fired two Z3 MCP calls concurrently—exposing a shared-context race that we immediately fixed with an async Z3 serialization queue (`withZ3Lock`).
-4. **Preventing Subtle BMC Performance Blowup:** Replacing $O(T^2)$ pairwise boolean action mutexes with a single bounded integer transition selector `act_t ∈ [0..T]` + `WeakMap` DAG cone caching cut solve latencies by up to 10× while maintaining 100% agreement with the exhaustive BFS oracle.
-
----
-
-## Accomplishments That We're Proud Of
-
-- **True Skeleton Crew Discipline:** `packages/branchwitness-core` has **0 domain imports and 0 domain terms** across 11 TypeScript files, yet drives both a 60 fps haunted puzzle dungeon AND a 470-rule World Health Organization clinical survey.
-- **Reproducing a Real-World Public Health Bug Automatically:** Blindly rediscovering the WHO 2022 VA `Id10304_a` regression corroborated by DigitVA (`digitva-13x`), PLUS surfacing a live runtime engine divergence between `@getodk/xforms-engine 1.1.1` and `milkway/rxeval 0.1.2 WASM` inside Chrome.
-- **Mathematically Catching AI Reward Hacking:** Proving that Kiro's `PreToolUse` + `Stop` 3-Check Z3 Repair Gate rejects a plausible-looking "door-deleting AI cheat" in 24–29 ms while certifying a real surgical fix.
+1. **Replaying Z3's witness in a real form engine exposed two bugs in our own solver:** When we replaced a stubbed XForm replay in `@branchwitness/mcp` with real `rxeval 0.1.2 WASM` evaluation, Z3's Check 2 witness for `Id10304_a` initially returned `qualifies: false`. Debugging showed two root causes: 41 `<bind calculate>` fields were unconstrained inputs rather than derived equations (`xform-calculate.ts` fixed this), and `minimizeDagInputs` in `packages/branchwitness-core/src/solver.ts` pinned default values without re-checking satisfiability. Fixing both made Z3's unedited witness qualify cleanly in both real form engines.
+2. **470/470 XLSForm parity in Rust/WASM:** Upstream `milkway/rxform 0.1.5` dropped `required` attributes on `begin_group` sections. Patching `Section.required` across `model.rs`, `parser.rs`, `validate.rs`, and `xform.rs` achieved 470/470 exact bind parity against `pyxform 4.5.0` in a 438 KB gzipped WASM binary.
+3. **Cloudflare Pages 25 MiB cap and browser worker threads:** Raw `z3-built.wasm` is 37.39 MB. Pre-compressing to `z3-built.wasm.gz` (8.53 MiB / 8.94 MB), streaming via `DecompressionStream('gzip')` in a Web Worker under COOP/COEP `_headers` (`crossOriginIsolated === true`), and calling `killThreads(api.em)` in Node CLI solved both hosting limits and CLI hang issues.
+4. **Why Z3 over brute-force search:** Exhaustive BFS and truth-table search work great as our test oracle on small random workflows (510 `fast-check` runs, 0 disagreements), but fail exponentially on 470-rule clinical forms. Z3 slices each outcome's dependency cone, solves in milliseconds, and returns deletion-minimal conflict explanations.
 
 ## What's Next
 
-- Packaging `@branchwitness/core` and `power/plugin.json` for public Kiro Powers / npm distribution.
-- Extending `StateWorkflowIR` with repeat-group cardinality bounds for complex ODK clinical longitudinal cohorts and multi-room dungeon level packs.
+- Publish `@branchwitness/core` and `branchwitness-power` for community XLSForm and workflow verification.
+- Add repeat-group cardinality bounds for longitudinal ODK studies and expand single-form scanning across public humanitarian XLSForm libraries.

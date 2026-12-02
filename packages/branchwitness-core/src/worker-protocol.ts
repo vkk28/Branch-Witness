@@ -9,6 +9,7 @@ import type {
   BlindDiffResult,
   BmcDeadlockResult,
   DagReachabilityResult,
+  DagReachabilityScanResult,
   RepairGateInput,
   RepairGateResult,
   StateWorkflowIR,
@@ -17,6 +18,7 @@ import type {
 export type Z3WorkerRequest =
   | { id: number; type: "init"; wasmGzUrl: string; z3ScriptUrl: string }
   | { id: number; type: "checkDagReachabilityAndMus"; ir: StateWorkflowIR; outcomeId: string }
+  | { id: number; type: "scanDagReachability"; ir: StateWorkflowIR; outcomeIds?: string[] }
   | {
       id: number;
       type: "discoverDagDivergences";
@@ -36,10 +38,20 @@ export type Z3WorkerProgress = {
   message: string;
 };
 
+/** Per-request progress for long-running batch calls (e.g. scanDagReachability). */
+export type Z3WorkerTaskProgress = {
+  type: "taskProgress";
+  id: number;
+  done: number;
+  total: number;
+};
+
 export type Z3WorkerResponse =
   | Z3WorkerProgress
+  | Z3WorkerTaskProgress
   | { id: number; ok: true; type: "init"; initMs: number; crossOriginIsolated: boolean }
   | { id: number; ok: true; type: "checkDagReachabilityAndMus"; result: DagReachabilityResult }
+  | { id: number; ok: true; type: "scanDagReachability"; result: DagReachabilityScanResult }
   | { id: number; ok: true; type: "discoverDagDivergences"; result: BlindDiffResult }
   | { id: number; ok: true; type: "checkBmcDeadlocksAndMus"; result: BmcDeadlockResult }
   | { id: number; ok: true; type: "verifyRepairGate"; result: RepairGateResult }

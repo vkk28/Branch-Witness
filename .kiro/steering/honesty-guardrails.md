@@ -4,7 +4,7 @@ inclusion: always
 
 # Epistemic Honesty & Domain Copy Guardrails
 
-These rules apply across every file, UI badge, CLI report, MCP response, and Kiro agent session in BranchWitness v4.0.
+These rules apply across every file, UI badge, CLI report, MCP response, and Kiro agent session in BranchWitness.
 
 ## 1. Typed Verdicts & Scoped Claims
 - Every proof result MUST map to one of the 7 canonical typed verdicts in `@branchwitness/core`:
@@ -25,7 +25,7 @@ These rules apply across every file, UI badge, CLI report, MCP response, and Kir
   - **NEVER** use spooky, haunted, or ghost metaphors (e.g., *"Ghost Respondent"*, *"Haunted Form"*, *"Exorcise"*) anywhere in `apps/triage-witness` UI copy, tooltips, or badges.
   - Frame WHO `Id10304_a` patch output strictly as **"Verified Kiro Patch Preview (For Owner Review)"** — never claim WHO made an unauthorized mistake without citing DigitVA's independent `digitva-13x` clinical override.
 - **`apps/crypt-lock` (2D Dungeon Studio):**
-  - Atmospheric Torchlit Obsidian Theme (`#0D0F14`).
+  - Architectural Blueprint Light Studio (`#F7F6F2`).
   - Kiroween theming (*Ghost Playtester*, *Soft-Lock Curse*, *3-Rune MUS Lock*, *Exorcise Deadlock*) belongs exclusively here.
 
 ## 3. Honest Performance & Cold-Load Framing

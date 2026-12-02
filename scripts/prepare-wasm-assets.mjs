@@ -72,10 +72,11 @@ console.log("Prepared apps/triage-witness/public/wasm/{rxform_wasm,rxeval_wasm}.
 // Copy WHO 2022 VA .xlsx fixtures into apps/triage-witness/public/fixtures/
 const triageFixturesDir = path.join(rootDir, "apps/triage-witness/public/fixtures");
 fs.mkdirSync(triageFixturesDir, { recursive: true });
-for (const fx of ["WHO_VA_2022_1_1.xlsx", "WHO_VA_2022_2_0.xlsx"]) {
+// WHO_VA_2022_2_0_fix_3eb71a0.xlsx = SwissTPH/WHO-VA@3eb71a0 (13 Nov 2026), WHO's fix for issue #94
+for (const fx of ["WHO_VA_2022_1_1.xlsx", "WHO_VA_2022_2_0.xlsx", "WHO_VA_2022_2_0_fix_3eb71a0.xlsx"]) {
   fs.copyFileSync(
     path.join(rootDir, "fixtures/who-va", fx),
     path.join(triageFixturesDir, fx)
   );
 }
-console.log("Prepared apps/triage-witness/public/fixtures/WHO_VA_2022_{1_1,2_0}.xlsx");
+console.log("Prepared apps/triage-witness/public/fixtures/WHO_VA_2022_{1_1,2_0,2_0_fix_3eb71a0}.xlsx");

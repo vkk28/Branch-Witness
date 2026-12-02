@@ -1,6 +1,6 @@
 {
   "name": "@branchwitness/mcp",
-  "version": "4.0.0",
+  "version": "1.0.0",
   "type": "module",
   "license": "MIT",
   "description": "5-tool deterministic Z3 formal verification MCP server exposing BranchWitness core primitives to Kiro IDE, CLI V3, and Crew.",

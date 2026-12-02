@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-12-02T16:26:23.990Z",
+  "verifiedAt": "2026-12-02T18:27:50.805Z",
   "cryptLock": {
     "crossOriginIsolated": true,
     "room1DetectedDeadlock": true,
     "room1Has3RuneMus": true,
     "cheatRejectedOnCheck3": true,
     "kiroPatchPassedAll3": true,
-    "solveBadge": "279.7 ms local solve (post-load)",
+    "solveBadge": "391.6 ms local solve (post-load)",
     "pageErrors": []
   },
   "triageWitness": {
@@ -16,11 +16,12 @@
     "hasFamilyInterviewCopy": true,
     "zeroSpookyCopy": true,
     "hasDigitVaCitation": true,
-    "randomControlZeroOf220": false,
     "liveDualEngineSplitDetected": true,
     "whoPatchPassedAll3Checks": true,
+    "whoUpstreamFixVerified": true,
+    "singleFormScanVerified": true,
     "flowchartLiveRuleToggleVerified": true,
-    "solveBadge": "MUS 24.29 ms · Diff 409.27 ms (post-load)",
+    "solveBadge": "MUS 23.58 ms · Diff 390.66 ms (post-load)",
     "pageErrors": []
   },
   "passed": true

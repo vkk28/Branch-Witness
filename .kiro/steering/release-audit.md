@@ -2,7 +2,7 @@
 inclusion: manual
 ---
 
-# BranchWitness v4.0 Release Audit Checklist (`#release-audit.md`)
+# BranchWitness Release Audit Checklist (`#release-audit.md`)
 
 When invoked for pre-release or submission review, verify EVERY item with concrete tool output:
 

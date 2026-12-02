@@ -13,6 +13,7 @@ import {
   compileEarsOrBugfixSpec,
   discoverDagDivergences,
   disposeZ3,
+  scanDagReachability,
   verifyRepairGate,
 } from "@branchwitness/core";
 import { loadArtifactToIR } from "./artifact-loader.js";
@@ -47,6 +48,7 @@ function printHelp() {
 
 Usage:
   branchwitness diff <before> <after> [--allow <outcomeId>] [--json] [--out <file>]
+  branchwitness scan <form.xml|xlsx> [--json] [--out <file>]     (questions that can never be asked)
   branchwitness check <artifact> [--outcome <outcomeId>] [--json] [--out <file>]
   branchwitness gate --mode bmc <patchedRoom.json> [--json] [--out <file>]
   branchwitness gate --mode dag --baseline <before.xml|xlsx> --patched <after.xml|xlsx> --target <outcomeId> [--allow <id>] [--json] [--out <file>]
@@ -103,6 +105,24 @@ async function run(): Promise<number> {
     ];
     emit(result, lines.join("\n"));
     return result.verdict === "PROVEN_SAFE_SCOPED" || result.verdict === "INTENDED_CHANGE" ? 0 : 2;
+  }
+
+  if (cmd === "scan") {
+    const pos = positionalArgs(rest);
+    if (!pos[0]) throw new Error("Usage: branchwitness scan <form.xml|xlsx>");
+    const loaded = loadArtifactToIR(pos[0]);
+    if (loaded.ir.mode !== "dag") throw new Error("scan supports DAG artifacts (XForm / XLSForm / flowchart) only");
+    const result = await scanDagReachability(loaded.ir);
+    const lines = [
+      `[BranchWitness Scan] ${loaded.ir.id} -> ${result.verdict} (${result.totalSolveMs} ms)`,
+      `  Outcomes checked: ${result.totalOutcomesChecked} | Reachable: ${result.reachableCount} | Unreachable: ${result.unreachable.length} | Unknown: ${result.unknown.length}`,
+      ...result.unreachable.flatMap((u) => [
+        `  - ${u.outcomeId}${u.label ? ` "${u.label}"` : ""}`,
+        ...(u.mus?.clauses ?? []).map((c, i) => `      ${i + 1}. ${c.label}`),
+      ]),
+    ];
+    emit(result, lines.join("\n"));
+    return result.verdict === "PROVEN_SAFE_SCOPED" ? 0 : 2;
   }
 
   if (cmd === "check") {

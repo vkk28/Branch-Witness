@@ -221,6 +221,29 @@ export interface BlindDiffResult {
   scopeSummary: string;
 }
 
+/** An outcome that no valid input assignment can reach in a single artifact. */
+export interface DagUnreachableFinding {
+  outcomeId: string;
+  label?: string;
+  sourceRef?: string;
+  verdict: VerdictKind;
+  mus?: MUSResult;
+  coneStats: ConeStats;
+  solveMs: number;
+}
+
+/** Single-artifact scan: reachability of every (or selected) outcome in one DAG workflow. */
+export interface DagReachabilityScanResult {
+  verdict: VerdictKind;
+  totalOutcomesChecked: number;
+  reachableCount: number;
+  unreachable: DagUnreachableFinding[];
+  unknown: Array<{ outcomeId: string; label?: string }>;
+  unmodeled: UnmodeledFeature[];
+  totalSolveMs: number;
+  scopeSummary: string;
+}
+
 export interface BmcDeadlockResult {
   verdict: VerdictKind;
   deadlockKind: "NONE" | "UNREACHABLE_GOAL" | "REACHABLE_SOFT_LOCK";
