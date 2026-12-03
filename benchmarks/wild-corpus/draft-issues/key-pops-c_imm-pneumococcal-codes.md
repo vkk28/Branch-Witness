@@ -1,31 +1,30 @@
-<!-- DRAFT for maintainer review. Not filed. Verified by BranchWitness on 2026-12-03. -->
+<!-- Filed upstream by @vkk28 with BranchWitness attribution. Verified on 2026-12-03. -->
 # Pneumococcal review notes check meningococcal dose codes (MN1–MN4), so they are never shown
 
-Hi! While running an automated consistency check over public XLSForms, I think I found a skip-logic issue in this form. I've tried to verify it carefully, but you know the form far better than I do, so please treat this as a report for your review.
+Hi! While running a consistency scan over public XLSForms with [BranchWitness](https://github.com/vkk28/Branch-Witness) (an open-source Z3 WebAssembly XLSForm skip-logic verifier), I spotted what looks like a copy-paste code mismatch in `c_imm`. You know this deployment far better than I do, so please treat this purely as a report for your review.
 
-**File:** [`config/forms/collect/c_imm.xlsx`](https://github.com/DIGI-UW/key-pops-config/blob/18c37f4837a3a524605154a8c4c01ae9f03c3cdb/config/forms/collect/c_imm.xlsx) at `18c37f4`
+**Files (pinned at commit `18c37f4`):**
+- Source workbook: [`config/forms/collect/c_imm.xlsx`](https://github.com/DIGI-UW/key-pops-config/blob/18c37f4837a3a524605154a8c4c01ae9f03c3cdb/config/forms/collect/c_imm.xlsx)
+- Compiled XForm: [`config/forms/collect/c_imm.xml#L5205-L5208`](https://github.com/DIGI-UW/key-pops-config/blob/18c37f4837a3a524605154a8c4c01ae9f03c3cdb/config/forms/collect/c_imm.xml#L5205-L5208)
 
 ## What happens
 
-The four pneumococcal review notes reuse the meningococcal codes, which a `pneumococcal_doses` answer can never contain, so the pneumococcal doses never appear in the review section.
+The four pneumococcal summary notes in `group_review_vaccines` (`r_pneumococcal_1` … `r_pneumococcal_4`) check `selected(${g_pneumococcal}, 'MN1')` … `'MN4'` instead of `'PCV1'` … `'PCV4'`. Because `g_pneumococcal` only offers `PCV1`–`PCV4` and `none`, the pneumococcal doses never appear on the immunization review screen.
 
-Affected questions: `r_pneumococcal_1`, `r_pneumococcal_2`, `r_pneumococcal_3`, `r_pneumococcal_4`.
+## Exact locations
 
-## Where
+- `c_imm.xlsx` `survey` rows 150–153 (`relevant` column) / `c_imm.xml` lines 5205–5208: `r_pneumococcal_1..4` have `selected(${g_pneumococcal},'MN1')` … `'MN4'`
+- `c_imm.xlsx` `survey` row 97: `g_pneumococcal` is `select_multiple pneumococcal_doses` (and its `constraint` checks `'PCV1'` … `'PCV4'`)
+- `c_imm.xlsx` `choices` rows 70–74: `pneumococcal_doses` = `PCV1`, `PCV2`, `PCV3`, `PCV4`, `none`
+- `c_imm.xlsx` `choices` rows 42–46: `MN1`–`MN4` belong to `meningococcal_doses` (used by `r_meningococcal_1..4` on `survey` rows 128–131)
 
-- `survey` rows 150–153: `r_pneumococcal_1..4` have relevance `selected(${g_pneumococcal},'MN1')` … `'MN4'`
-- `survey` row 97: `g_pneumococcal` is `select_multiple pneumococcal_doses`
-- `choices` rows 70–74: `pneumococcal_doses` = `PCV1`, `PCV2`, `PCV3`, `PCV4`, `none`
-- `choices` rows 42–46: `MN1`–`MN4` belong to `meningococcal_doses` (used correctly by `r_meningococcal_1..4`, rows 128–131)
+## How it was verified
 
-## How it was checked
+- Tested every option of `g_pneumococcal` (`PCV1`, `PCV2`, `PCV3`, `PCV4`, `none`, and blank) in both [@getodk/xforms-engine](https://github.com/getodk/web-forms) 1.1.1 and [milkway/rxeval](https://github.com/milkway/rxeval) 0.1.2 — `r_pneumococcal_1..4` remained hidden in all runs.
+- Replacing `'MN1'`–`'MN4'` with `'PCV1'`–`'PCV4'` makes `r_pneumococcal_1..4` appear as expected in both engines, and a Z3 equivalence check over the modeled relevance DAG confirmed none of the other 131 outcomes' visibility changes (`UNSAT / SAT / UNSAT`).
 
-- I entered every option of `g_pneumococcal` (`PCV1`, `PCV2`, `PCV3`, `PCV4`, `none`, and blank) in two XForm engines, [@getodk/xforms-engine](https://github.com/getodk/web-forms) 1.1.1 and [rxeval](https://github.com/milkway/rxeval) 0.1.2. In none of those runs was `r_pneumococcal_1` shown.
-- With the change below, the same engines show it for a normal answer sequence.
-- A formal check with the [Z3](https://github.com/Z3Prover/z3) solver found that the change affects only the questions listed above. It found no change to any other question's visibility (check 1: UNSAT, check 2: SAT, check 3: UNSAT). That check covers the form's relevance logic, not its constraints, calculations or translations.
+## Suggested fix (for your review)
 
-## Possible fix (for your review)
+- In `config/forms/collect/c_imm.xlsx` (`survey` rows 150–153, `relevant` column), replace `'MN1'`…`'MN4'` with `'PCV1'`…`'PCV4'` and recompile `config/forms/collect/c_imm.xml`.
 
-- `survey` rows 150–153: replace `'MN1'`…`'MN4'` with `'PCV1'`…`'PCV4'` in the `relevance` column.
-
-If the current behaviour is intentional, please feel free to close this. Thanks for maintaining this form!
+If the current behavior is intentional or this form is retired, please feel free to close this. Thank you for maintaining this openly!

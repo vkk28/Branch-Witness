@@ -25,6 +25,9 @@
         "`survey` rows 150–153: replace `'MN1'`…`'MN4'` with `'PCV1'`…`'PCV4'` in the `relevance` column."
       ],
       "url": "https://github.com/DIGI-UW/key-pops-config/blob/18c37f4837a3a524605154a8c4c01ae9f03c3cdb/config/forms/collect/c_imm.xlsx",
+      "upstreamIssueUrl": "https://github.com/DIGI-UW/key-pops-config/issues/3",
+      "upstreamIssueFiledAt": "2026-12-03T11:17:13Z",
+      "upstreamIssueAuthor": "vkk28",
       "commit": "18c37f4837a3a524605154a8c4c01ae9f03c3cdb",
       "sourceSha256": "66d390cc4e2359da393d00866dfc76af5b1b255db3be1e572093edf6721df4e2",
       "xformSha256": "4b1d758928d0a44b95a73b55281c3d89f07916840aafdcf864824cbdb224aa8c",

@@ -1,6 +1,6 @@
 # Wild XLSForm corpus scan
 
-A read-only search for real skip-logic defects in public XLSForms that nobody had reported. **Nothing has been filed upstream.** The draft issues in [`draft-issues/`](./draft-issues/) are for review first.
+A read-only search for real skip-logic defects in public XLSForms that nobody had reported. Following manual workbook verification, the Apache-2.0 licensed finding was reported upstream at **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**; the remaining three drafts in [`draft-issues/`](./draft-issues/) (on an unlicensed repo) are kept as local review drafts.
 
 ## Corpus
 
@@ -58,7 +58,7 @@ The false-positive filter did most of the work. 99.8% of the production model's 
 | # | Repo · file | Defect | Questions never asked | Draft |
 |---|---|---|---:|---|
 | 1 | `sacids/afydadata-backend` · `Animal_Surveillance_Weekly_Report.xml` | Brucellosis pig section requires species `pig`; the species list has no `pig` | 7 | [draft](./draft-issues/afyadata-weekly-brucellosis-pig.md) |
-| 2 | `DIGI-UW/key-pops-config` · `c_imm.xlsx` (and its compiled `c_imm.xml`) | Pneumococcal review notes check meningococcal codes `MN1`–`MN4`; the pneumococcal list uses `PCV1`–`PCV4` | 4 | [draft](./draft-issues/key-pops-c_imm-pneumococcal-codes.md) |
+| 2 | `DIGI-UW/key-pops-config` · `c_imm.xlsx` (and its compiled `c_imm.xml`) | Pneumococcal review notes check meningococcal codes `MN1`–`MN4`; the pneumococcal list uses `PCV1`–`PCV4` | 4 | [DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3) · [draft](./draft-issues/key-pops-c_imm-pneumococcal-codes.md) |
 | 3 | `sacids/afydadata-backend` · `afyadata_mocambique.xml` | Clinical-conditions follow-up requires `'outro'`; the question only offers `sim` / `nao` | 4 | [draft](./draft-issues/afyadata-mocambique-condicoes-clinicas.md) |
 | 4 | `sacids/afydadata-backend` · `Animal_Disease_Reporting_Mech.xml` (+ `…Mech1.xml`) | "Other reason" text box requires `'no'`; the list's other option is `other` | 1 (in 2 files) | [draft](./draft-issues/afyadata-reporting-mech-other-reason.md) |
 

@@ -39,7 +39,7 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
   - Coverage: 490 loaded and 32,909 questions were checked.
   - Filtering: 3,128 raw "unreachable" results went through a sound re-check, intentional-retirement exclusions, both real engines (`milkway/rxeval` and `@getodk/xforms-engine`), and a manual read of the raw rows.
   - Result: **4 previously unreported defects** that hide **16 questions** in total. One example: a pneumococcal vaccine review that checks the meningococcal dose codes. Another: a brucellosis section for pigs when `pig` is not a species option.
-  - Each defect has an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT) and a polite draft issue. **None has been filed yet.**
+  - Each defect has an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT). The Apache-2.0 licensed workbook defect (`DIGI-UW/key-pops-config` `c_imm.xlsx`, where `r_pneumococcal_1..4` check `'MN1'`–`'MN4'` instead of `'PCV1'`–`'PCV4'`) was verified cell-by-cell and reported upstream in **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**; the other three (on an unlicensed repo) remain local review drafts.
   - 99.8% of the raw solver results were filtered out as model artifacts or intentional retirements; that rate is why nothing is reported straight from the solver.
 - **XLSForm pull-request verification:** [`.github/workflows/xform-pr-verify.yml`](./.github/workflows/xform-pr-verify.yml) runs on every PR that changes an `.xlsx` or `.xml` form. For each changed form it posts or updates **one** PR comment with:
   - the base and head SHA-256s;
