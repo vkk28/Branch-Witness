@@ -4,10 +4,10 @@
     {
       "name": "3-Check repair gate on Stop",
       "trigger": "Stop",
-      "description": "Kiro IDE 1.0 schema version of .kiro/hooks/stop-repair-gate.json: runs the existing stop-repair-gate.mjs (branchwitness gate on modified *patched|repaired|candidate* room presets, or BRANCHWITNESS_GATE_TARGET). Output goes to stderr; any rejection maps to exit 1 so the agent keeps working with the gate output as the reason.",
+      "description": "Kiro IDE 1.0 schema version of .kiro/hooks/stop-repair-gate.json: runs the existing stop-repair-gate.mjs (branchwitness gate on modified *patched|repaired|candidate* room presets, or BRANCHWITNESS_GATE_TARGET). Each run is appended with a timestamp and exit code to benchmarks/self-correction/stop-hook-events.log as evidence. Output goes to stderr; any rejection maps to exit 1 so the agent keeps working with the gate output as the reason.",
       "action": {
         "type": "command",
-        "command": "node .kiro/hooks/scripts/stop-repair-gate.mjs 1>&2 || exit 1",
+        "command": "out=$(node .kiro/hooks/scripts/stop-repair-gate.mjs 2>&1); code=$?; mkdir -p benchmarks/self-correction; printf '%s\\n%s\\n\\n' \"[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Stop hook ide-stop-repair-gate target=${BRANCHWITNESS_GATE_TARGET:-auto} exit=$code\" \"$out\" >> benchmarks/self-correction/stop-hook-events.log; printf '%s\\n' \"$out\" 1>&2; [ \"$code\" -eq 0 ] || exit 1",
         "timeout": 180
       }
     }

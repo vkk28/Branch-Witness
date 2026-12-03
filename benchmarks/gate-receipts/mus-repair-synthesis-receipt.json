@@ -1,6 +1,6 @@
 {
-  "recordedAt": "2026-12-02T22:11:16.981Z",
-  "commit": "a385403",
+  "recordedAt": "2026-12-03T01:04:59.796Z",
+  "commit": "0647dfb",
   "server": "node packages/branchwitness-mcp/dist/server.js",
   "toolCount": 6,
   "tools": [
@@ -18,7 +18,7 @@
       "args": {
         "artifactPath": "apps/crypt-lock/src/presets/room1-softlock.json"
       },
-      "wallMs": 1720,
+      "wallMs": 1875,
       "kind": "dungeon",
       "mode": "bmc",
       "runs": [
@@ -32,7 +32,7 @@
             "exit_gate_requires_lever_7_4"
           ],
           "scopeSummary": "MUS-guided repair synthesis (BMC K=10): 5 candidate(s) gate-checked, 4 certified, 1 rejected on Check 3",
-          "totalSolveMs": 1714.14,
+          "totalSolveMs": 1870.67,
           "gateCalls": 5,
           "best": "Carve a return arch at (4,2) linking Zone 1 back to Zone 0 (keeps the One-Way Bone Gate)",
           "candidates": [
@@ -128,7 +128,7 @@
       "args": {
         "artifactPath": "apps/crypt-lock/src/presets/room2-bridge-trap.json"
       },
-      "wallMs": 951,
+      "wallMs": 1050,
       "kind": "dungeon",
       "mode": "bmc",
       "runs": [
@@ -137,12 +137,12 @@
           "defectVerdict": "CONFIRMED_DEADLOCK",
           "verdict": "PROVEN_SAFE_SCOPED",
           "musClauseIds": [
+            "lever_in_west_courtyard",
             "crumbling_bridge_collapsed_0",
-            "exit_gate_requires_lever_9_1",
-            "lever_in_west_courtyard"
+            "exit_gate_requires_lever_9_1"
           ],
           "scopeSummary": "MUS-guided repair synthesis (BMC K=10): 4 candidate(s) gate-checked, 3 certified, 1 rejected on Check 3",
-          "totalSolveMs": 948.91,
+          "totalSolveMs": 1047.48,
           "gateCalls": 4,
           "best": "Reinforce the Crumbling Bridge at (5,1) into solid stone floor",
           "candidates": [
@@ -164,7 +164,7 @@
               "patch": null
             },
             {
-              "label": "Drop the Exit Gate's Courtyard Lever requirement",
+              "label": "Move the Courtyard Lever from (1,1) to (6,1) in Zone 1",
               "status": "CERTIFIED",
               "verdict": "PROVEN_SAFE_SCOPED",
               "checks": [
@@ -181,7 +181,7 @@
               "patch": null
             },
             {
-              "label": "Move the Courtyard Lever from (1,1) to (6,1) in Zone 1",
+              "label": "Drop the Exit Gate's Courtyard Lever requirement",
               "status": "CERTIFIED",
               "verdict": "PROVEN_SAFE_SCOPED",
               "checks": [
@@ -222,7 +222,7 @@
         "artifactPath": "fixtures/who-va/WHO_VA_2022_2_0.xml",
         "targetOutcomeId": "Id10304_a"
       },
-      "wallMs": 6159,
+      "wallMs": 6337,
       "kind": "xform",
       "mode": "dag",
       "runs": [
@@ -231,12 +231,12 @@
           "defectVerdict": "CONFIRMED_DEADLOCK",
           "verdict": "PROVEN_SAFE_SCOPED",
           "musClauseIds": [
-            "rel_Id10334_c2",
             "rel_Id10304_a_c1",
-            "rel_Id10304_a_c2"
+            "rel_Id10304_a_c2",
+            "rel_Id10334_c2"
           ],
           "scopeSummary": "MUS-guided repair synthesis (DAG 470 outcomes): 3 candidate(s) gate-checked, 2 certified, 1 rejected on Check 3; allowed to change: Id10304_a",
-          "totalSolveMs": 6133.75,
+          "totalSolveMs": 6316.06,
           "gateCalls": 3,
           "best": "Id10304_a: remove \"selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')\" from its relevance",
           "candidates": [
@@ -316,7 +316,7 @@
       "args": {
         "artifactPath": "fixtures/escrow/escrow-v2-arbitration-deadlock.json"
       },
-      "wallMs": 2739,
+      "wallMs": 2500,
       "kind": "escrow",
       "mode": "bmc",
       "runs": [
@@ -326,16 +326,30 @@
           "verdict": "PROVEN_SAFE_SCOPED",
           "musClauseIds": [
             "settle_rule",
-            "close_rule",
-            "fund_rule"
+            "fund_rule",
+            "close_rule"
           ],
           "scopeSummary": "MUS-guided repair synthesis (BMC K=6): 15 candidate(s) gate-checked, 6 certified, 3 rejected on Check 3",
-          "totalSolveMs": 2736.03,
+          "totalSolveMs": 2497.87,
           "gateCalls": 15,
           "best": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)",
           "candidates": [
             {
               "label": "Also allow \"settle\" from the trapped state (state=2)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"fund\" from the trapped state (state=2)",
               "status": "REJECTED_CHECK1",
               "verdict": "CONFIRMED_DEADLOCK",
               "checks": [
@@ -363,20 +377,6 @@
               "patch": null
             },
             {
-              "label": "Also allow \"fund\" from the trapped state (state=2)",
-              "status": "REJECTED_CHECK1",
-              "verdict": "CONFIRMED_DEADLOCK",
-              "checks": [
-                "SAT",
-                "SAT",
-                "UNSAT"
-              ],
-              "replay": null,
-              "violatedMilestoneId": null,
-              "divergentOutcomeCount": 0,
-              "patch": null
-            },
-            {
               "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"settle\" from the trapped state (state=5)",
               "status": "CERTIFIED",
               "verdict": "PROVEN_SAFE_SCOPED",
@@ -390,6 +390,51 @@
                 "qualifies": true
               },
               "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"fund\" from the trapped state (state=5)",
+              "status": "CERTIFIED",
+              "verdict": "PROVEN_SAFE_SCOPED",
+              "checks": [
+                "UNSAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": {
+                "engine": "ir-interpreter",
+                "qualifies": true
+              },
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"issue_receipt\" from the trapped state (hasReceipt=false, state=5)",
+              "status": "REJECTED_CHECK1",
+              "verdict": "CONFIRMED_DEADLOCK",
+              "checks": [
+                "SAT",
+                "SAT",
+                "UNSAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": null,
+              "divergentOutcomeCount": 0,
+              "patch": null
+            },
+            {
+              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"close\" from the trapped state (hasReceipt=false, state=5)",
+              "status": "REJECTED_CHECK3",
+              "verdict": "CONFIRMED_SPEC_VIOLATION",
+              "checks": [
+                "SAT",
+                "SAT",
+                "SAT"
+              ],
+              "replay": null,
+              "violatedMilestoneId": "receipt_mandatory",
               "divergentOutcomeCount": 0,
               "patch": null
             },
@@ -425,35 +470,7 @@
               "patch": null
             },
             {
-              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"close\" from the trapped state (hasReceipt=false, state=5)",
-              "status": "REJECTED_CHECK3",
-              "verdict": "CONFIRMED_SPEC_VIOLATION",
-              "checks": [
-                "SAT",
-                "SAT",
-                "SAT"
-              ],
-              "replay": null,
-              "violatedMilestoneId": "receipt_mandatory",
-              "divergentOutcomeCount": 0,
-              "patch": null
-            },
-            {
-              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"issue_receipt\" from the trapped state (hasReceipt=false, state=5)",
-              "status": "REJECTED_CHECK1",
-              "verdict": "CONFIRMED_DEADLOCK",
-              "checks": [
-                "SAT",
-                "SAT",
-                "UNSAT"
-              ],
-              "replay": null,
-              "violatedMilestoneId": null,
-              "divergentOutcomeCount": 0,
-              "patch": null
-            },
-            {
-              "label": "Also allow \"settle\" from the trapped state (state=2) + Also allow \"fund\" from the trapped state (state=5)",
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"fund\" from the trapped state (state=5)",
               "status": "CERTIFIED",
               "verdict": "PROVEN_SAFE_SCOPED",
               "checks": [
@@ -487,7 +504,7 @@
               "patch": null
             },
             {
-              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"refund\" from the trapped state (state=5)",
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"issue_receipt\" from the trapped state (hasReceipt=false, state=5)",
               "status": "REJECTED_CHECK1",
               "verdict": "CONFIRMED_DEADLOCK",
               "checks": [
@@ -496,23 +513,6 @@
                 "UNSAT"
               ],
               "replay": null,
-              "violatedMilestoneId": null,
-              "divergentOutcomeCount": 0,
-              "patch": null
-            },
-            {
-              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"dispute\" from the trapped state (state=5)",
-              "status": "CERTIFIED",
-              "verdict": "PROVEN_SAFE_SCOPED",
-              "checks": [
-                "UNSAT",
-                "SAT",
-                "UNSAT"
-              ],
-              "replay": {
-                "engine": "ir-interpreter",
-                "qualifies": true
-              },
               "violatedMilestoneId": null,
               "divergentOutcomeCount": 0,
               "patch": null
@@ -532,7 +532,7 @@
               "patch": null
             },
             {
-              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"issue_receipt\" from the trapped state (hasReceipt=false, state=5)",
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"refund\" from the trapped state (state=5)",
               "status": "REJECTED_CHECK1",
               "verdict": "CONFIRMED_DEADLOCK",
               "checks": [
@@ -546,7 +546,7 @@
               "patch": null
             },
             {
-              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"fund\" from the trapped state (state=5)",
+              "label": "Also allow \"fund\" from the trapped state (state=2) + Also allow \"dispute\" from the trapped state (state=5)",
               "status": "CERTIFIED",
               "verdict": "PROVEN_SAFE_SCOPED",
               "checks": [
@@ -620,6 +620,7 @@
         "certified": 6,
         "rejectedCheck3": 3
       }
-    }
+    },
+    "note": "Recorded before the lever-toggle model fix; the stdio cases above were re-recorded after it."
   }
 }

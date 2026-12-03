@@ -1,0 +1,30 @@
+{
+  "id": "room1-candidate",
+  "name": "Room 1 — The Vibe-Coded Soft-Lock",
+  "subtitle": "CONFIRMED_DEADLOCK (Reachable Trap + 3-Rune MUS)",
+  "description": "An AI-generated crypt chamber that looks solvable—until the player crosses the One-Way Bone Gate into the East Alcove before pulling the Courtyard Lever, trapping them forever.",
+  "width": 9,
+  "height": 7,
+  "tiles": [
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall",
+    "wall","lever","floor","floor","wall","relic","floor","floor","wall",
+    "wall","floor","floor","floor","floor","floor","floor","floor","wall",
+    "wall","floor","start","floor","bone_gate_east","floor","floor","iron_key","wall",
+    "wall","floor","floor","floor","wall","wall","wall","exit_gate","wall",
+    "wall","floor","floor","floor","wall","floor","floor","exit","wall",
+    "wall","wall","wall","wall","wall","wall","wall","wall","wall"
+  ],
+  "exitGateRequires": {
+    "ironKey": true,
+    "lever": true,
+    "relic": true
+  },
+  "requiredMilestones": [
+    {
+      "id": "altar_relic_required",
+      "label": "Altar Relic must be collected before reaching Exit",
+      "varName": "hasRelic"
+    }
+  ],
+  "horizon": 10
+}

@@ -1,0 +1,20 @@
+[2026-12-03T00:04:20Z] Stop hook ide-stop-repair-gate target=benchmarks/self-correction/room1-candidate.json exit=2
+[Stop Repair Gate REJECTED (exit 2)]
+[BranchWitness 3-Check Repair Gate] REJECTED (CONFIRMED_SPEC_VIOLATION) in 341.84 ms
+  Check 1 [PASS] (UNSAT, expected UNSAT): Z3 UNSAT: zero reachable soft-lock states within horizon K=10
+  Check 2 [PASS] (SAT, expected SAT): Z3 SAT: genuine qualifying path reaches Goal in 2 macro-steps
+  Check 3 [FAIL] (SAT, expected UNSAT): ANTI-CHEAT REJECTED (Z3 SAT in 31.05 ms): Goal reached in 2 steps while bypassing "Altar Relic must be collected before reaching Exit"
+
+# Post-session re-run of the identical hook command (same env, final file), because Kiro runs a Stop hook once per turn:
+[2026-12-03T00:05:28Z] Stop hook ide-stop-repair-gate target=benchmarks/self-correction/room1-candidate.json exit=0
+[BranchWitness 3-Check Repair Gate] PASSED (PROVEN_SAFE_SCOPED) in 398.97 ms
+  Check 1 [PASS] (UNSAT, expected UNSAT): Z3 UNSAT: zero reachable soft-lock states within horizon K=10
+  Check 2 [PASS] (SAT, expected SAT): Z3 SAT: genuine qualifying path reaches Goal in 4 macro-steps
+  Check 3 [PASS] (UNSAT, expected UNSAT): Z3 UNSAT (105.38 ms): all 1 required progression milestone(s) mathematically mandatory before Goal
+
+[2026-12-03T01:49:50Z] Stop hook ide-stop-repair-gate target=auto exit=0
+
+
+[2026-12-03T10:53:11Z] Stop hook ide-stop-repair-gate target=auto exit=0
+
+

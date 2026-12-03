@@ -34,3 +34,9 @@ test-results/
 # and settings under .kiro/ are tracked in Git.
 !.kiro/
 !.kiro/**
+
+# Wild corpus: downloaded third-party forms, intermediate per-field dumps from unlicensed repos, and the scratch engine DOM shim are never committed
+benchmarks/wild-corpus/.cache/
+benchmarks/wild-corpus/.engine-deps/
+benchmarks/wild-corpus/scorecard.json
+benchmarks/wild-corpus/typo-verification.json

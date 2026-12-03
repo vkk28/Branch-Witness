@@ -1,0 +1,181 @@
+{
+  "scannedAt": "2026-12-03T10:35:56.120Z",
+  "manifestBuiltAt": "2026-12-03T01:04:22.817Z",
+  "engines": [
+    "milkway/rxeval 0.1.2 WASM",
+    "@getodk/xforms-engine 1.1.1"
+  ],
+  "totals": {
+    "repos": 1,
+    "files": 2,
+    "formsScanned": 2,
+    "notConverted": 0,
+    "questionsChecked": 940,
+    "productionUnreachable": 1,
+    "dismissedAsModelArtifact": 0,
+    "excluded": 0,
+    "inheritedFromUnreachableGroup": 0,
+    "soundUnreachableRoots": 1,
+    "confirmedBothEngines": 1,
+    "typoCandidates": 0
+  },
+  "results": [
+    {
+      "repo": "local/fixtures",
+      "path": "fixtures/who-va/WHO_VA_2022_2_0.xml",
+      "source": "xml",
+      "binds": 470,
+      "outcomes": 470,
+      "productionUnreachable": [
+        "Id10304_a"
+      ],
+      "soundDroppedClauses": 275,
+      "candidates": [
+        {
+          "outcomeId": "Id10304_a",
+          "label": "(Id10304_a) Did she faint when she had the sharp abdominal pain?",
+          "nodeset": "/data/consented/illhistory/pregnancy_women/Id10304_a",
+          "productionMus": [
+            "Id10304_a requires Id10334 = 'yes'",
+            "Id10304_a requires Id10305 = 'yes'",
+            "Id10334 requires Id10305 != 'yes'"
+          ],
+          "soundMus": [
+            {
+              "id": "rel_Id10304_a_c1",
+              "label": "Id10304_a requires Id10334 = 'yes'",
+              "sourceRef": "/data/consented/illhistory/pregnancy_women/Id10304_a"
+            },
+            {
+              "id": "rel_Id10304_a_c2",
+              "label": "Id10304_a requires Id10305 = 'yes'",
+              "sourceRef": "/data/consented/illhistory/pregnancy_women/Id10304_a"
+            },
+            {
+              "id": "rel_Id10334_c2",
+              "label": "Id10334 requires Id10305 != 'yes'",
+              "sourceRef": "/data/consented/illhistory/pregnancy_women/Id10334"
+            }
+          ],
+          "stage": "sound-unreachable",
+          "affectedQuestions": [],
+          "engines": {
+            "odkLoadError": null,
+            "nearMiss": [
+              {
+                "relaxedClause": "rel_Id10304_a_c1",
+                "witnessModel": "production",
+                "witness": {
+                  "Id10013": "yes",
+                  "Id10019": "undetermined",
+                  "Id10296": "no",
+                  "Id10305": "yes",
+                  "age_group": "adult"
+                },
+                "rxevalTargetVisible": false,
+                "odkTargetVisible": false
+              },
+              {
+                "relaxedClause": "rel_Id10304_a_c2",
+                "witnessModel": "production",
+                "witness": {
+                  "Id10013": "yes",
+                  "Id10019": "undetermined",
+                  "Id10334": "yes",
+                  "age_group": "adult"
+                },
+                "rxevalTargetVisible": false,
+                "odkTargetVisible": false
+              },
+              {
+                "relaxedClause": "rel_Id10334_c2",
+                "witnessModel": "production",
+                "witness": {
+                  "Id10013": "yes",
+                  "Id10019": "undetermined",
+                  "Id10296": "no",
+                  "Id10305": "yes",
+                  "Id10334": "yes",
+                  "age_group": "adult"
+                },
+                "rxevalTargetVisible": false,
+                "odkTargetVisible": false
+              }
+            ],
+            "positive": [
+              {
+                "relaxedClause": "rel_Id10304_a_c1",
+                "removedCondition": "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')",
+                "witnessModel": "production",
+                "rxevalTargetVisible": true,
+                "odkTargetVisible": true,
+                "hiddenAnswers": []
+              },
+              {
+                "relaxedClause": "rel_Id10304_a_c2",
+                "removedCondition": "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')",
+                "witnessModel": "production",
+                "rxevalTargetVisible": true,
+                "odkTargetVisible": true,
+                "hiddenAnswers": []
+              },
+              {
+                "relaxedClause": "rel_Id10334_c2",
+                "removedCondition": "not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes'))",
+                "witnessModel": "production",
+                "rxevalTargetVisible": true,
+                "odkTargetVisible": true,
+                "hiddenAnswers": []
+              }
+            ],
+            "exhaustive": {
+              "questions": [
+                "Id10334",
+                "Id10305"
+              ],
+              "domains": {
+                "Id10334": [
+                  "",
+                  "yes",
+                  "no",
+                  "dk",
+                  "ref"
+                ],
+                "Id10305": [
+                  "",
+                  "yes",
+                  "no",
+                  "dk",
+                  "ref"
+                ]
+              },
+              "contexts": 3,
+              "runsPerEngine": 75,
+              "targetShown": 0,
+              "engines": [
+                "milkway/rxeval 0.1.2 WASM",
+                "@getodk/xforms-engine 1.1.1"
+              ]
+            },
+            "status": "CONFIRMED_BOTH_ENGINES"
+          },
+          "raw": null
+        }
+      ],
+      "typos": [],
+      "ms": 95063
+    },
+    {
+      "repo": "local/fixtures",
+      "path": "fixtures/who-va/WHO_VA_2022_1_1.xml",
+      "source": "xml",
+      "binds": 470,
+      "outcomes": 470,
+      "productionUnreachable": [],
+      "soundDroppedClauses": 275,
+      "candidates": [],
+      "typos": [],
+      "ms": 3446
+    }
+  ]
+}

@@ -1,0 +1,675 @@
+{
+  "generatedAt": "2026-12-03T10:47:55.512Z",
+  "findings": [
+    {
+      "id": "key-pops-c_imm-pneumococcal-codes",
+      "repo": "DIGI-UW/key-pops-config",
+      "source": "config/forms/collect/c_imm.xlsx",
+      "xform": "config/forms/collect/c_imm.xml",
+      "field": "g_pneumococcal",
+      "targets": [
+        "r_pneumococcal_1",
+        "r_pneumococcal_2",
+        "r_pneumococcal_3",
+        "r_pneumococcal_4"
+      ],
+      "title": "Pneumococcal review notes check meningococcal dose codes (MN1–MN4), so they are never shown",
+      "rows": [
+        "`survey` rows 150–153: `r_pneumococcal_1..4` have relevance `selected(${g_pneumococcal},'MN1')` … `'MN4'`",
+        "`survey` row 97: `g_pneumococcal` is `select_multiple pneumococcal_doses`",
+        "`choices` rows 70–74: `pneumococcal_doses` = `PCV1`, `PCV2`, `PCV3`, `PCV4`, `none`",
+        "`choices` rows 42–46: `MN1`–`MN4` belong to `meningococcal_doses` (used correctly by `r_meningococcal_1..4`, rows 128–131)"
+      ],
+      "why": "The four pneumococcal review notes reuse the meningococcal codes, which a `pneumococcal_doses` answer can never contain, so the pneumococcal doses never appear in the review section.",
+      "patchText": [
+        "`survey` rows 150–153: replace `'MN1'`…`'MN4'` with `'PCV1'`…`'PCV4'` in the `relevance` column."
+      ],
+      "url": "https://github.com/DIGI-UW/key-pops-config/blob/18c37f4837a3a524605154a8c4c01ae9f03c3cdb/config/forms/collect/c_imm.xlsx",
+      "commit": "18c37f4837a3a524605154a8c4c01ae9f03c3cdb",
+      "sourceSha256": "66d390cc4e2359da393d00866dfc76af5b1b255db3be1e572093edf6721df4e2",
+      "xformSha256": "4b1d758928d0a44b95a73b55281c3d89f07916840aafdcf864824cbdb224aa8c",
+      "choices": [
+        "PCV1",
+        "PCV2",
+        "PCV3",
+        "PCV4",
+        "none"
+      ],
+      "gate": {
+        "passed": true,
+        "verdict": "PROVEN_SAFE_SCOPED",
+        "checks": [
+          {
+            "n": 1,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Defect eliminated: \"r_pneumococcal_1\" contradiction is no longer unsatisfiable"
+          },
+          {
+            "n": 2,
+            "actual": "SAT",
+            "passed": true,
+            "detail": "Z3 SAT (113.47 ms): minimized qualifying witness synthesized for \"r_pneumococcal_1\""
+          },
+          {
+            "n": 3,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Z3 UNSAT (202.38 ms): all 131/131 non-allowlisted outcomes proven mathematically unchanged"
+          }
+        ],
+        "scope": "3-Check DAG Repair Gate (135 outcomes checked): ALL 3 PASSED"
+      },
+      "engines": [
+        {
+          "target": "r_pneumococcal_1",
+          "witness": {
+            "attended_imm": "yes",
+            "g_pneumococcal": "PCV1",
+            "g_vaccines": "pneumococcal"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV1",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV2",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV3",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV4",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "none",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        },
+        {
+          "target": "r_pneumococcal_2",
+          "witness": {
+            "attended_imm": "yes",
+            "g_pneumococcal": "PCV2",
+            "g_vaccines": "pneumococcal"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV1",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV2",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV3",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV4",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "none",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        },
+        {
+          "target": "r_pneumococcal_3",
+          "witness": {
+            "attended_imm": "yes",
+            "g_pneumococcal": "PCV3",
+            "g_vaccines": "pneumococcal"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV1",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV2",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV3",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "PCV4",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "none",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        }
+      ],
+      "odkLoad": {
+        "original": "ok",
+        "patched": "ok"
+      },
+      "verified": true
+    },
+    {
+      "id": "afyadata-weekly-brucellosis-pig",
+      "repo": "sacids/afydadata-backend",
+      "source": "assets/forms/definition/Animal_Surveillance_Weekly_Report.xml",
+      "xform": "assets/forms/definition/Animal_Surveillance_Weekly_Report.xml",
+      "field": "species_brucellosis",
+      "targets": [
+        "brucellosis_pig",
+        "brucellosis_pig_affected",
+        "brucellosis_pig_deaths",
+        "brucellosis_pig_atRisk",
+        "brucellosis_pig_treated",
+        "brucellosis_pig_vaccinated",
+        "brucellosis_pig_slaughtered"
+      ],
+      "title": "Brucellosis pig section requires species 'pig', which is not an option, so it is never asked",
+      "rows": [
+        "lines 1812–1818: `brucellosis_pig` and its six count fields have `relevant=\"(selected(/data/species_brucellosis, 'pig'))\"`",
+        "line 2261: `<select ref=\"/data/species_brucellosis\">` offers `cattle`, `goat`, `sheep`, `dog`, `donkey` only"
+      ],
+      "why": "No answer to *species affected by brucellosis* can select `pig`, so the pig counts (affected, deaths, at risk, treated, vaccinated, slaughtered) can never be reported.",
+      "patchText": [
+        "Add a `pig` option to the `species_brucellosis` choice list (in the source XLSForm: a `choices` row with that list name and `name` = `pig`).",
+        "Alternative, if pigs are intentionally out of scope: remove the `brucellosis_pig` group."
+      ],
+      "url": "https://github.com/sacids/afydadata-backend/blob/1ebfd7c09200022e1239ac4621cdc82662671b9b/assets/forms/definition/Animal_Surveillance_Weekly_Report.xml",
+      "commit": "1ebfd7c09200022e1239ac4621cdc82662671b9b",
+      "sourceSha256": "c295c48b8629e64cab0461393fd0ae19fbbb3f92a74ba4fa5926592042069f88",
+      "xformSha256": "c295c48b8629e64cab0461393fd0ae19fbbb3f92a74ba4fa5926592042069f88",
+      "choices": [
+        "cattle",
+        "goat",
+        "sheep",
+        "dog",
+        "donkey"
+      ],
+      "gate": {
+        "passed": true,
+        "verdict": "PROVEN_SAFE_SCOPED",
+        "checks": [
+          {
+            "n": 1,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Defect eliminated: \"brucellosis_pig\" contradiction is no longer unsatisfiable"
+          },
+          {
+            "n": 2,
+            "actual": "SAT",
+            "passed": true,
+            "detail": "Z3 SAT (91.37 ms): minimized qualifying witness synthesized for \"brucellosis_pig\""
+          },
+          {
+            "n": 3,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Z3 UNSAT (7.05 ms): all 250/243 non-allowlisted outcomes proven mathematically unchanged"
+          }
+        ],
+        "scope": "3-Check DAG Repair Gate (250 outcomes checked): ALL 3 PASSED"
+      },
+      "engines": [
+        {
+          "target": "brucellosis_pig",
+          "witness": {
+            "disease_reported": "brucellosis",
+            "species_brucellosis": "pig"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "cattle",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "goat",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "sheep",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "dog",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "donkey",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        },
+        {
+          "target": "brucellosis_pig_affected",
+          "witness": {
+            "disease_reported": "brucellosis",
+            "species_brucellosis": "pig"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "cattle",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "goat",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "sheep",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "dog",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "donkey",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        },
+        {
+          "target": "brucellosis_pig_deaths",
+          "witness": {
+            "disease_reported": "brucellosis",
+            "species_brucellosis": "pig"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "cattle",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "goat",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "sheep",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "dog",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "donkey",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        }
+      ],
+      "odkLoad": {
+        "original": "ok",
+        "patched": "ok"
+      },
+      "verified": true
+    },
+    {
+      "id": "afyadata-mocambique-condicoes-clinicas",
+      "repo": "sacids/afydadata-backend",
+      "source": "assets/forms/definition/afyadata_mocambique.xml",
+      "xform": "assets/forms/definition/afyadata_mocambique.xml",
+      "field": "condicoes_clinicas",
+      "targets": [
+        "condicoes_clinicas_list",
+        "condicoes_clinicas_outras",
+        "doenca_respiratoria",
+        "doenca_respiratoria_outra"
+      ],
+      "title": "'Especifique' clinical conditions require condicoes_clinicas = 'outro', which is not an option (sim / nao)",
+      "rows": [
+        "`condicoes_clinicas_list` bind: `relevant=\" /data/CONSENTIU/PARTE4/condicoes_clinicas  = 'outro'\"`",
+        "`<select1 ref=\"/data/CONSENTIU/PARTE4/condicoes_clinicas\">` offers `sim` and `nao` only",
+        "`condicoes_clinicas_outras`, `doenca_respiratoria` and `doenca_respiratoria_outra` depend on `condicoes_clinicas_list`"
+      ],
+      "why": "When a participant *does* have associated clinical conditions (`sim`), the follow-up list that specifies them never appears, and neither do the chronic respiratory disease questions that depend on it.",
+      "patchText": [
+        "`condicoes_clinicas_list`: change the relevance to `${condicoes_clinicas} = 'sim'`."
+      ],
+      "url": "https://github.com/sacids/afydadata-backend/blob/1ebfd7c09200022e1239ac4621cdc82662671b9b/assets/forms/definition/afyadata_mocambique.xml",
+      "commit": "1ebfd7c09200022e1239ac4621cdc82662671b9b",
+      "sourceSha256": "4297804f8969e99bc337de34188daafd226f9a35f62e079dc249457251f86705",
+      "xformSha256": "4297804f8969e99bc337de34188daafd226f9a35f62e079dc249457251f86705",
+      "choices": [
+        "sim",
+        "nao"
+      ],
+      "gate": {
+        "passed": true,
+        "verdict": "PROVEN_SAFE_SCOPED",
+        "checks": [
+          {
+            "n": 1,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Defect eliminated: \"condicoes_clinicas_list\" contradiction is no longer unsatisfiable"
+          },
+          {
+            "n": 2,
+            "actual": "SAT",
+            "passed": true,
+            "detail": "Z3 SAT (92.87 ms): minimized qualifying witness synthesized for \"condicoes_clinicas_list\""
+          },
+          {
+            "n": 3,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Z3 UNSAT (106.84 ms): all 84/81 non-allowlisted outcomes proven mathematically unchanged"
+          }
+        ],
+        "scope": "3-Check DAG Repair Gate (85 outcomes checked): ALL 3 PASSED"
+      },
+      "engines": [
+        {
+          "target": "condicoes_clinicas_list",
+          "witness": {
+            "condicoes_clinicas": "sim",
+            "consentimento": "sim"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "sim",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "nao",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        },
+        {
+          "target": "condicoes_clinicas_outras",
+          "witness": {
+            "condicoes_clinicas": "sim",
+            "condicoes_clinicas_list": "outras",
+            "consentimento": "sim"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "sim",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "nao",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        },
+        {
+          "target": "doenca_respiratoria",
+          "witness": {
+            "condicoes_clinicas": "sim",
+            "condicoes_clinicas_list": "doenca_respiratoria",
+            "consentimento": "sim"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "sim",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "nao",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        }
+      ],
+      "odkLoad": {
+        "original": "ok",
+        "patched": "ok"
+      },
+      "verified": true
+    },
+    {
+      "id": "afyadata-reporting-mech-other-reason",
+      "repo": "sacids/afydadata-backend",
+      "source": "assets/forms/definition/Animal_Disease_Reporting_Mech.xml",
+      "xform": "assets/forms/definition/Animal_Disease_Reporting_Mech.xml",
+      "also": [
+        "assets/forms/definition/Animal_Disease_Reporting_Mech1.xml"
+      ],
+      "field": "reason_not_called_officer_visit_animal",
+      "targets": [
+        "other_reason_not_called_officer_visit_animal"
+      ],
+      "title": "'Other reason' text box requires code 'no', but the list's other option is 'other'",
+      "rows": [
+        "line 1571 (both `Animal_Disease_Reporting_Mech.xml` and `Animal_Disease_Reporting_Mech1.xml`): `other_reason_not_called_officer_visit_animal` has `relevant=\"(selected(/data/reason_not_called_officer_visit_animal, 'no'))\"`",
+        "`reason_not_called_officer_visit_animal` offers `vet_officer_not_avail_in_area`, `can_manage_on_my_own`, `vet_services_not_usefull`, `higher_cost`, `never_exp_challngs`, `other`"
+      ],
+      "why": "A respondent who picks *Other* is never asked to specify the reason, so that answer is lost.",
+      "patchText": [
+        "`other_reason_not_called_officer_visit_animal`: change `'no'` to `'other'` in its relevance (same line in both files)."
+      ],
+      "url": "https://github.com/sacids/afydadata-backend/blob/1ebfd7c09200022e1239ac4621cdc82662671b9b/assets/forms/definition/Animal_Disease_Reporting_Mech.xml",
+      "commit": "1ebfd7c09200022e1239ac4621cdc82662671b9b",
+      "sourceSha256": "163c02abeec7c17bad7fc13b5e2663efec945fa9470c757d1e3a3ed7b1186840",
+      "xformSha256": "163c02abeec7c17bad7fc13b5e2663efec945fa9470c757d1e3a3ed7b1186840",
+      "choices": [
+        "vet_officer_not_avail_in_area",
+        "can_manage_on_my_own",
+        "vet_services_not_usefull",
+        "higher_cost",
+        "never_exp_challngs",
+        "other"
+      ],
+      "gate": {
+        "passed": true,
+        "verdict": "PROVEN_SAFE_SCOPED",
+        "checks": [
+          {
+            "n": 1,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Defect eliminated: \"other_reason_not_called_officer_visit_animal\" contradiction is no longer unsatisfiable"
+          },
+          {
+            "n": 2,
+            "actual": "SAT",
+            "passed": true,
+            "detail": "Z3 SAT (94.01 ms): minimized qualifying witness synthesized for \"other_reason_not_called_officer_visit_animal\""
+          },
+          {
+            "n": 3,
+            "actual": "UNSAT",
+            "passed": true,
+            "detail": "Z3 UNSAT (64.6 ms): all 105/105 non-allowlisted outcomes proven mathematically unchanged"
+          }
+        ],
+        "scope": "3-Check DAG Repair Gate (106 outcomes checked): ALL 3 PASSED"
+      },
+      "engines": [
+        {
+          "target": "other_reason_not_called_officer_visit_animal",
+          "witness": {
+            "ever_called_officer_visit_animal": "no",
+            "reason_not_called_officer_visit_animal": "other"
+          },
+          "patchedShown": {
+            "rxeval": true,
+            "odk": true
+          },
+          "originalAllChoicesHidden": true,
+          "negatives": [
+            {
+              "value": "(blank)",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "vet_officer_not_avail_in_area",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "can_manage_on_my_own",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "vet_services_not_usefull",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "higher_cost",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "never_exp_challngs",
+              "rxeval": false,
+              "odk": false
+            },
+            {
+              "value": "other",
+              "rxeval": false,
+              "odk": false
+            }
+          ]
+        }
+      ],
+      "odkLoad": {
+        "original": "ok",
+        "patched": "ok"
+      },
+      "verified": true
+    }
+  ]
+}

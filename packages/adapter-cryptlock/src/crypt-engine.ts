@@ -337,6 +337,44 @@ export function replayMacroActions(
       continue;
     }
 
+    // Lever toggles while already standing on the lever: step off onto a neighbouring floor tile
+    // and back on (the engine toggles on every step onto the lever tile, never on leaving it).
+    const isToggle = mt.action === "activate_courtyard_lever" || mt.action === "deactivate_courtyard_lever";
+    if (isToggle && state.pos.x === mt.targetCoord.x && state.pos.y === mt.targetCoord.y) {
+      const here = { ...state.pos };
+      let toggled = false;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const n = tileAt(room, here.x + dx, here.y + dy);
+        if (n !== "floor" && n !== "start") continue;
+        const off = applyCardinalStep(room, state, dx, dy);
+        if (!off.moved) continue;
+        const on = applyCardinalStep(room, off.next, -dx, -dy);
+        if (!on.moved) continue;
+        state = on.next;
+        allTilePositions.push({ ...off.next.pos }, { ...state.pos });
+        steps.push({
+          stepIndex: i,
+          action: mt.action,
+          from: here,
+          to: { ...state.pos },
+          pathTiles: [here, { ...off.next.pos }, { ...state.pos }],
+          event: on.event,
+        });
+        toggled = true;
+        break;
+      }
+      if (!toggled) {
+        valid = false;
+        break;
+      }
+      continue;
+    }
+
     const path = findFloorPath(room, state, state.pos, mt.targetCoord, true, {
       allowRelicTransit: plansRelic,
       allowOneWayTransit: true,

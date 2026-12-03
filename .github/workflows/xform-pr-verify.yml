@@ -1,0 +1,65 @@
+name: XLSForm PR verification
+
+# Runs BranchWitness on every XLSForm (.xlsx) or XForm (.xml) a pull request adds or changes, and
+# posts (or updates) one PR comment with the verification report: file SHA-256s, the Z3 blind diff
+# against the base branch with deletion-minimal MUS, milkway/rxeval replays of each witness, a
+# single-form scan, and "For Owner Review" candidate patches (each through the 3-check gate).
+#
+# Uses `pull_request` (not `pull_request_target`), so code from forks never runs with write access.
+# On fork PRs the token is read-only: the comment step is skipped and the report is in the job summary.
+
+on:
+  pull_request:
+    paths:
+      - "**/*.xlsx"
+      - "**/*.xml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: xform-pr-verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify-forms:
+    name: Verify changed XLSForms
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Only the Node packages (core, adapters, CLI) are needed; the web apps are not built.
+      - name: Build BranchWitness CLI
+        run: pnpm -r --filter "./packages/**" --filter "./templates/**" build
+
+      - name: Verify changed forms and post the PR report
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT_PATH: ${{ runner.temp }}/branchwitness-xform-report.md
+          FAIL_ON_REGRESSION: "true"
+        run: node scripts/xform-pr-verify.mjs
+
+      - name: Upload the Markdown report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: branchwitness-xform-report
+          path: ${{ runner.temp }}/branchwitness-xform-report.md
+          if-no-files-found: ignore

@@ -65,6 +65,34 @@ function isChamberTile(kind: TileKind): boolean {
   return PASSIVE_CHAMBER_TILES.has(kind);
 }
 
+/** Whether removing `c` disconnects the chamber tiles adjacent to it (4-connectivity over chamber tiles). */
+function isCutVertex(room: DungeonRoomSpec, c: GridCoord): boolean {
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const nbs = dirs
+    .map(([dx, dy]) => ({ x: c.x + dx, y: c.y + dy }))
+    .filter((n) => isChamberTile(tileAt(room, n.x, n.y)));
+  if (nbs.length < 2) return false;
+  const blocked = coordKey(c.x, c.y);
+  const seen = new Set([coordKey(nbs[0].x, nbs[0].y)]);
+  const queue = [nbs[0]];
+  while (queue.length) {
+    const p = queue.shift()!;
+    for (const [dx, dy] of dirs) {
+      const n = { x: p.x + dx, y: p.y + dy };
+      const k = coordKey(n.x, n.y);
+      if (k === blocked || seen.has(k) || !isChamberTile(tileAt(room, n.x, n.y))) continue;
+      seen.add(k);
+      queue.push(n);
+    }
+  }
+  return nbs.some((n) => !seen.has(coordKey(n.x, n.y)));
+}
+
 /**
  * Compiles a 2D DungeonRoomSpec to a quotient-compressed BMC StateWorkflowIR
  * plus coordinate metadata for concrete replay & visual MUS rendering.
@@ -88,12 +116,20 @@ export function compileDungeonWithMeta(room: DungeonRoomSpec): {
     }
   }
 
+  // The engine toggles the lever on EVERY step onto its tile. If the lever tile is the only link
+  // between two parts of its chamber (a cut vertex), walking through it flips the lever, so it must
+  // not be treated as passive floor: it becomes its own zone and entering it toggles leverOn.
+  const leverTile = findTile(room, "lever");
+  const leverIsCutVertex = leverTile !== null && isCutVertex(room, leverTile);
+  const leverKey = leverTile ? coordKey(leverTile.x, leverTile.y) : null;
+
   // Partition open chamber tiles via @branchwitness/core's domain-agnostic Quotient Partitioner!
   // Exit tile stays in its own distinct zone so Goal predicate is simply `zone == exitZone`.
   const partition = computeQuotientPartition(chamberKeys, (k) => {
     const c = coordByKey.get(k)!;
     const t = tileAt(room, c.x, c.y);
     if (t === "exit") return [];
+    if (leverIsCutVertex && k === leverKey) return [];
     const neighbors: string[] = [];
     for (const [dx, dy] of [
       [1, 0],
@@ -104,7 +140,7 @@ export function compileDungeonWithMeta(room: DungeonRoomSpec): {
       const nx = c.x + dx;
       const ny = c.y + dy;
       const nt = tileAt(room, nx, ny);
-      if (isChamberTile(nt)) {
+      if (isChamberTile(nt) && !(leverIsCutVertex && coordKey(nx, ny) === leverKey)) {
         neighbors.push(coordKey(nx, ny));
       }
     }
@@ -293,18 +329,65 @@ export function compileDungeonWithMeta(room: DungeonRoomSpec): {
 
   if (leverCoord) {
     const lz = partition.nodeToZone.get(coordKey(leverCoord.x, leverCoord.y));
-    if (lz !== undefined) {
-      const action = "activate_courtyard_lever";
+    if (lz !== undefined && !leverIsCutVertex) {
+      // Stepping onto the lever tile toggles it, in either direction, any number of times.
       transitions.push({
         id: "tr_activate_lever",
         clauseId: "lever_in_zone",
-        label: `Courtyard Lever is in Zone ${lz}`,
-        action,
+        label: `Courtyard Lever is in Zone ${lz} (step on it to switch it on)`,
+        action: "activate_courtyard_lever",
         sourceRef: coordKey(leverCoord.x, leverCoord.y),
         guard: E.and(E.eq(E.var("zone"), E.int(lz)), E.eq(E.var("leverOn"), E.bool(false))),
         updates: { leverOn: E.bool(true) },
       });
-      actionTargets.set(action, { targetCoord: leverCoord });
+      transitions.push({
+        id: "tr_deactivate_lever",
+        clauseId: "lever_in_zone",
+        label: `Courtyard Lever is in Zone ${lz} (stepping on it again switches it off)`,
+        action: "deactivate_courtyard_lever",
+        sourceRef: coordKey(leverCoord.x, leverCoord.y),
+        guard: E.and(E.eq(E.var("zone"), E.int(lz)), E.eq(E.var("leverOn"), E.bool(true))),
+        updates: { leverOn: E.bool(false) },
+      });
+      actionTargets.set("activate_courtyard_lever", { targetCoord: leverCoord });
+      actionTargets.set("deactivate_courtyard_lever", { targetCoord: leverCoord });
+    } else if (lz !== undefined) {
+      // Cut-vertex lever: its tile is a zone of its own. Entering it toggles; leaving does not.
+      const adjacent = new Map<number, GridCoord>();
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const n = { x: leverCoord.x + dx, y: leverCoord.y + dy };
+        const nz = partition.nodeToZone.get(coordKey(n.x, n.y));
+        if (nz !== undefined && nz !== lz && !adjacent.has(nz)) adjacent.set(nz, n);
+      }
+      for (const [nz, n] of adjacent) {
+        transitions.push({
+          id: `tr_enter_lever_from_Z${nz}`,
+          clauseId: "lever_in_zone",
+          label: `Step onto the Courtyard Lever from Zone ${nz} (toggles it)`,
+          action: `enter_lever_from_Z${nz}`,
+          sourceRef: coordKey(leverCoord.x, leverCoord.y),
+          guard: E.eq(E.var("zone"), E.int(nz)),
+          updates: { zone: E.int(lz), leverOn: E.not(E.eq(E.var("leverOn"), E.bool(true))) },
+        });
+        actionTargets.set(`enter_lever_from_Z${nz}`, { targetCoord: leverCoord });
+        transitions.push({
+          id: `tr_leave_lever_to_Z${nz}`,
+          clauseId: "lever_in_zone",
+          label: `Step off the Courtyard Lever into Zone ${nz}`,
+          action: `leave_lever_to_Z${nz}`,
+          sourceRef: coordKey(n.x, n.y),
+          guard: E.eq(E.var("zone"), E.int(lz)),
+          updates: { zone: E.int(nz) },
+        });
+        actionTargets.set(`leave_lever_to_Z${nz}`, { targetCoord: n });
+      }
+    }
+    if (lz !== undefined) {
       structuralBlockers.push({
         id: "lever_in_west_courtyard",
         label: `Courtyard Lever is only reachable in Zone ${lz} (${leverCoord.x},${leverCoord.y})`,
@@ -531,6 +614,26 @@ export function compileDungeonWithMeta(room: DungeonRoomSpec): {
           }
         }
       }
+    }
+  }
+
+  // Landing effects: a gate, bridge or door whose exit tile is the lever or an item applies the same
+  // tile effect the engine applies when the player steps onto it (lever toggles, items are picked up).
+  const landingEffects = (c: GridCoord | undefined): Record<string, Expr> => {
+    if (!c) return {};
+    const k = tileAt(room, c.x, c.y);
+    if (k === "lever" && !leverIsCutVertex) return { leverOn: E.not(E.eq(E.var("leverOn"), E.bool(true))) };
+    if (k === "iron_key") return { hasIronKey: E.bool(true) };
+    if (k === "brass_key") return { hasBrassKey: E.bool(true) };
+    if (k === "relic") return { hasRelic: E.bool(true) };
+    return {};
+  };
+  for (const tr of transitions) {
+    const target = actionTargets.get(tr.action);
+    if (!target?.exitCoord) continue;
+    const effects = landingEffects(target.exitCoord);
+    for (const [v, e] of Object.entries(effects)) {
+      if (!(v in tr.updates)) tr.updates[v] = e;
     }
   }
 

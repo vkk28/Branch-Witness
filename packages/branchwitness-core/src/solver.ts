@@ -166,8 +166,12 @@ function encodeExpr(
       );
     case "ite": {
       const c = asBool(ctx, encodeExpr(ctx, registry, expr.cond));
-      const t = encodeExpr(ctx, registry, expr.thenBranch, hintEnumVar);
-      const f = encodeExpr(ctx, registry, expr.elseBranch, hintEnumVar);
+      let t = encodeExpr(ctx, registry, expr.thenBranch, hintEnumVar);
+      let f = encodeExpr(ctx, registry, expr.elseBranch, hintEnumVar);
+      if (ctx.isBool(t) !== ctx.isBool(f)) {
+        t = asArith(ctx, t);
+        f = asArith(ctx, f);
+      }
       return ctx.If(c, t as never, f as never) as Z3Val;
     }
     case "eq":
@@ -176,39 +180,44 @@ function encodeExpr(
         inferEnumVar(expr.left, registry) ??
         inferEnumVar(expr.right, registry) ??
         hintEnumVar;
-      const l = encodeExpr(ctx, registry, expr.left, enumVar);
-      const r = encodeExpr(ctx, registry, expr.right, enumVar);
+      let l = encodeExpr(ctx, registry, expr.left, enumVar);
+      let r = encodeExpr(ctx, registry, expr.right, enumVar);
+      // Mixed Bool / Int operands: compare as integers (true = 1, false = 0).
+      if (ctx.isBool(l) !== ctx.isBool(r)) {
+        l = asArith(ctx, l);
+        r = asArith(ctx, r);
+      }
       const eq = (l as Arith).eq(r as Arith);
       return expr.op === "eq" ? eq : ctx.Not(eq);
     }
     case "lt": {
-      const l = encodeExpr(ctx, registry, expr.left) as Arith;
-      const r = encodeExpr(ctx, registry, expr.right) as Arith;
+      const l = asArith(ctx, encodeExpr(ctx, registry, expr.left));
+      const r = asArith(ctx, encodeExpr(ctx, registry, expr.right));
       return l.lt(r);
     }
     case "lte": {
-      const l = encodeExpr(ctx, registry, expr.left) as Arith;
-      const r = encodeExpr(ctx, registry, expr.right) as Arith;
+      const l = asArith(ctx, encodeExpr(ctx, registry, expr.left));
+      const r = asArith(ctx, encodeExpr(ctx, registry, expr.right));
       return l.le(r);
     }
     case "gt": {
-      const l = encodeExpr(ctx, registry, expr.left) as Arith;
-      const r = encodeExpr(ctx, registry, expr.right) as Arith;
+      const l = asArith(ctx, encodeExpr(ctx, registry, expr.left));
+      const r = asArith(ctx, encodeExpr(ctx, registry, expr.right));
       return l.gt(r);
     }
     case "gte": {
-      const l = encodeExpr(ctx, registry, expr.left) as Arith;
-      const r = encodeExpr(ctx, registry, expr.right) as Arith;
+      const l = asArith(ctx, encodeExpr(ctx, registry, expr.left));
+      const r = asArith(ctx, encodeExpr(ctx, registry, expr.right));
       return l.ge(r);
     }
     case "add": {
-      const l = encodeExpr(ctx, registry, expr.left) as Arith;
-      const r = encodeExpr(ctx, registry, expr.right) as Arith;
+      const l = asArith(ctx, encodeExpr(ctx, registry, expr.left));
+      const r = asArith(ctx, encodeExpr(ctx, registry, expr.right));
       return l.add(r);
     }
     case "sub": {
-      const l = encodeExpr(ctx, registry, expr.left) as Arith;
-      const r = encodeExpr(ctx, registry, expr.right) as Arith;
+      const l = asArith(ctx, encodeExpr(ctx, registry, expr.left));
+      const r = asArith(ctx, encodeExpr(ctx, registry, expr.right));
       return l.sub(r);
     }
     case "inSet": {
@@ -224,10 +233,21 @@ function encodeExpr(
   }
 }
 
+/**
+ * Coerces an encoded value used in a Boolean position. Booleans pass through; integers (and enum
+ * indices, whose index 0 is the default value) use C-style truthiness `value != 0`. Adapters that
+ * need other truthiness rules should coerce explicitly in their IR. Before this, an integer here
+ * reached Z3 as-is and failed with "Sort mismatch".
+ */
+/** Coerces a value used in an arithmetic position: Booleans become 1 / 0. */
+function asArith(ctx: Context, val: Z3Val): Arith {
+  if (ctx.isBool(val)) return ctx.If(val, ctx.Int.val(1), ctx.Int.val(0)) as Arith;
+  return val as Arith;
+}
+
 function asBool(ctx: Context, val: Z3Val): Bool {
-  if (typeof (val as Bool).sexpr === "function") {
-    return val as Bool;
-  }
+  if (ctx.isBool(val)) return val;
+  if (ctx.isArith(val)) return (val as Arith).neq(0);
   return ctx.Bool.val(false);
 }
 

@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-02T22:24:26.786Z",
+  "verifiedAt": "2026-12-03T10:51:19.835Z",
   "cryptLock": {
     "crossOriginIsolated": true,
     "room1DetectedDeadlock": true,
@@ -11,7 +11,7 @@
     "patchGhostAnimated": true,
     "room4BridgeVerified": true,
     "hasSisterLink": true,
-    "solveBadge": "280.2 ms local solve (post-load)",
+    "solveBadge": "298.4 ms local solve (post-load)",
     "pageErrors": []
   },
   "triageWitness": {
@@ -28,13 +28,13 @@
     "whoUpstreamFixVerified": true,
     "singleFormScanVerified": true,
     "flowchartLiveRuleToggleVerified": true,
-    "solveBadge": "MUS 20.56 ms · Diff 432.91 ms (post-load)",
+    "solveBadge": "MUS 25.17 ms · Diff 471.96 ms (post-load)",
     "pageErrors": []
   },
   "passed": true,
   "releaseFeatures": {
     "cryptLock": {
-      "zeroClickGhostTiles": 4,
+      "zeroClickGhostTiles": 10,
       "zeroClickGhostKind": "trap",
       "zeroClickStatus": true,
       "audioContextsBeforeGesture": 0,
@@ -100,7 +100,7 @@
         "lockedWithId10305Yes": true
       },
       "markdownReport": {
-        "filename": "branchwitness-verification-report-2026-12-02.md",
+        "filename": "branchwitness-verification-report-2026-12-03.md",
         "hasSha256": true,
         "hasZ3Scope": true,
         "hasMus": true,

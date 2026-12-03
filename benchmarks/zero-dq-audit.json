@@ -1,5 +1,5 @@
 {
-  "auditedAt": "2026-12-02T22:40:21.627Z",
+  "auditedAt": "2026-12-03T10:58:53.096Z",
   "allPassed": true,
   "passedCount": 10,
   "totalChecks": 10,
@@ -50,7 +50,7 @@
       "id": "DQ-08",
       "label": "Real Kiro CLI specs, PBT suite, transcripts & 3-check gate receipts (un-ignored)",
       "passed": true,
-      "detail": "18/18 present & un-ignored"
+      "detail": "21/21 present & un-ignored"
     },
     {
       "id": "DQ-09",

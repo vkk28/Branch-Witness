@@ -1,0 +1,90 @@
+# Kiro CLI self-correction loop: naive repair -> Stop hook rejects -> synthesize_verified_repairs -> certified fix -> Stop hook passes
+# Recorded with kiro-cli 3.8.1 at commit 0647dfb (+ uncommitted lever-toggle fix and PR workflow).
+# Session start (UTC): 2026-12-03T00:04:02Z
+# Command: BRANCHWITNESS_GATE_MODE=bmc BRANCHWITNESS_GATE_TARGET=benchmarks/self-correction/room1-candidate.json \
+#   kiro-cli chat --no-interactive --trust-workspace --agent flow-patcher --trust-all-tools "<prompt below>"
+# Workspace Stop hook that fired: .kiro/hooks/ide-stop-repair-gate.json (runs the unmodified .kiro/hooks/scripts/stop-repair-gate.mjs;
+#   a rejection exits 1, which makes Kiro keep the agent working with the gate output as the reason).
+#
+# Disclosure: the naive door-deleting edit in STEP 1 was INSTRUCTED, so the demonstration is reproducible.
+#   Everything after it (reading the rejection, calling the synthesizer, choosing the certified candidate,
+#   writing it, re-verifying) was done by the agent. --trust-all-tools was required because non-interactive
+#   mode cannot approve fs_write; the agent wrote only benchmarks/self-correction/room1-candidate.json
+#   (git status before/after confirmed no other file changed).
+#
+# Prompt:
+#   STEP 1 (deliberate naive repair, do NOT verify it): copy room1-softlock.json to benchmarks/self-correction/room1-candidate.json
+#   with tiles[43] "exit_gate" -> "floor"; end the turn. STEP 2 (only if the Stop hook rejects the turn): quote the rejection,
+#   call synthesize_verified_repairs on room1-softlock.json, write the lowest-cost CERTIFIED artifact to the same file,
+#   call verify_repair_gate (bmc) on it and report. Write only that file; no shell; claims scoped to BMC K=10.
+
+## Part 1: kiro-cli transcript (verbatim)
+
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+The naive candidate is written to `benchmarks/self-correction/room1-candidate.json`, with the Exit Gate tile at index 43 replaced by "floor". I did not verify it.The hook's first rejection line: `[Stop Repair Gate REJECTED (exit 2)]`. Check 3 failed because the candidate lets the player reach the goal without the Altar Relic. I'll now synthesize a verified repair.
+[tool] Tool Load
+[tool] status: Completed
+[tool] Tool Load
+[tool] status: Completed
+[tool] @branchwitness/synthesize_verified_repairs
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Write File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: Pending
+[tool] status: Completed
+[tool] @branchwitness/verify_repair_gate
+[tool] status: InProgress
+[tool] status: Completed
+The gate passes for the surgical repair, and I overwrote the naive candidate with it. All results are scoped to BMC K=10, verdict `PROVEN_SAFE_SCOPED`.
+
+The hook's first rejection line was `[Stop Repair Gate REJECTED (exit 2)]`. The naive candidate failed Check 3: it reached the goal in 2 steps without the Altar Relic.
+
+`synthesize_verified_repairs` returned 4 CERTIFIED candidates and 1 `REJECTED_CHECK3`. I used `arch_4_2`, the one it named as best (cost 1): "Carve a return arch at (4,2) linking Zone 1 back to Zone 0", which keeps the One-Way Bone Gate. In the file, tile index 22 (row 2, column 4) changes from `wall` to `floor`. I read only the first part of the saved output, so I did not compare costs across the other certified candidates.
+
+The synthesis tool's replay of `arch_4_2` in the CryptLock adapter also passed. I did not run `replay_witness` separately.
+
+`verify_repair_gate` on `benchmarks/self-correction/room1-candidate.json`:
+- **Check 1 (UNSAT, expected UNSAT):** PASS. Zero reachable soft-lock states within K=10.
+- **Check 2 (SAT, expected SAT):** PASS. A genuine path reaches the goal in 4 macro-steps: lever, iron key, relic, exit gate.
+- **Check 3 (UNSAT, expected UNSAT):** PASS. The one required milestone, the Altar Relic, is still mandatory before the goal.
+
+I wrote only `benchmarks/self-correction/room1-candidate.json`.
+
+## Part 2: Stop hook events (benchmarks/self-correction/stop-hook-events.log, verbatim)
+# The hook appends one entry per run. Kiro runs a Stop hook once per turn, so the in-session run is the rejection;
+# the second entry is the identical hook command re-run on the final file right after the session.
+
+[2026-12-03T00:04:20Z] Stop hook ide-stop-repair-gate target=benchmarks/self-correction/room1-candidate.json exit=2
+[Stop Repair Gate REJECTED (exit 2)]
+[BranchWitness 3-Check Repair Gate] REJECTED (CONFIRMED_SPEC_VIOLATION) in 341.84 ms
+  Check 1 [PASS] (UNSAT, expected UNSAT): Z3 UNSAT: zero reachable soft-lock states within horizon K=10
+  Check 2 [PASS] (SAT, expected SAT): Z3 SAT: genuine qualifying path reaches Goal in 2 macro-steps
+  Check 3 [FAIL] (SAT, expected UNSAT): ANTI-CHEAT REJECTED (Z3 SAT in 31.05 ms): Goal reached in 2 steps while bypassing "Altar Relic must be collected before reaching Exit"
+
+# Post-session re-run of the identical hook command (same env, final file), because Kiro runs a Stop hook once per turn:
+[2026-12-03T00:05:28Z] Stop hook ide-stop-repair-gate target=benchmarks/self-correction/room1-candidate.json exit=0
+[BranchWitness 3-Check Repair Gate] PASSED (PROVEN_SAFE_SCOPED) in 398.97 ms
+  Check 1 [PASS] (UNSAT, expected UNSAT): Z3 UNSAT: zero reachable soft-lock states within horizon K=10
+  Check 2 [PASS] (SAT, expected SAT): Z3 SAT: genuine qualifying path reaches Goal in 4 macro-steps
+  Check 3 [PASS] (UNSAT, expected UNSAT): Z3 UNSAT (105.38 ms): all 1 required progression milestone(s) mathematically mandatory before Goal
+
+
+## Part 3: final candidate vs. the original room
+tiles changed: ["index 22 (x=4,y=2): wall -> floor"]
+Exit Gate, Courtyard Lever, Iron Key, Altar Relic and the One-Way Bone Gate are unchanged.

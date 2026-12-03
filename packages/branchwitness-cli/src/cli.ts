@@ -19,6 +19,7 @@ import {
 import type { DungeonRoomSpec } from "@branchwitness/adapter-cryptlock";
 import type { TriageFlowchartSpec, XFormArtifact } from "@branchwitness/adapter-xform";
 import { loadArtifactToIR } from "./artifact-loader.js";
+import { buildPrReport, wrapPrComment } from "./pr-report.js";
 import { stripArtifacts, synthesizeForArtifact } from "./repair-runner.js";
 
 function getFlagValue(args: string[], name: string): string | undefined {
@@ -36,7 +37,7 @@ function positionalArgs(args: string[]): string[] {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a.startsWith("--")) {
-      if (["--mode", "--baseline", "--patched", "--target", "--outcome", "--allow", "--out", "--write"].includes(a)) {
+      if (["--mode", "--baseline", "--patched", "--target", "--outcome", "--allow", "--out", "--write", "--base", "--head", "--path", "--max-repairs"].includes(a)) {
         i++;
       }
       continue;
@@ -58,6 +59,9 @@ Usage:
   branchwitness repair <artifact> [--target <outcomeId>] [--write <file>] [--json] [--out <file>]
                                    (MUS-guided repair synthesis: each candidate must pass the 3-check
                                     gate AND replay concretely; --write saves the best certified repair)
+  branchwitness pr-report --head <form> [--base <form>] [--path <repo path>] [--max-repairs N] [--out <file.md>]
+                                   (Markdown PR report: SHA-256, blind diff + MUS, rxeval replay, scan,
+                                    For Owner Review candidate patches; exit 2 when the head adds dead questions)
   branchwitness compile-spec <spec.md> [--json]
 Artifacts: .xml / .xlsx XForms, CryptLock room JSON, triage flowchart JSON ({ nodes }),
            escrow workflow JSON ({ id, version, refund, receipt }), or raw StateWorkflowIR JSON.
@@ -208,6 +212,30 @@ async function run(): Promise<number> {
     }
   }
 
+  if (cmd === "pr-report") {
+    const headPath = getFlagValue(rest, "--head");
+    if (!headPath) throw new Error("Usage: branchwitness pr-report --head <form> [--base <form>] [--path <repo path>]");
+    const res = await buildPrReport({
+      headPath,
+      basePath: getFlagValue(rest, "--base"),
+      displayPath: getFlagValue(rest, "--path") ?? headPath,
+      maxRepairs: Number(getFlagValue(rest, "--max-repairs") ?? 3),
+    });
+    const md = hasFlag(rest, "--section") ? res.markdown : wrapPrComment([res.markdown], {});
+    if (outFile) fs.writeFileSync(outFile, md, "utf8");
+    if (jsonMode) {
+      console.log(
+        JSON.stringify(
+          { regression: res.regression, newlyUnreachable: res.newlyUnreachable, diffVerdict: res.diff?.verdict ?? null, scanVerdict: res.scan.verdict },
+          null,
+          2
+        )
+      );
+    } else if (!outFile) {
+      console.log(md);
+    }
+    return res.regression ? 2 : 0;
+  }
   if (cmd === "repair") {
     const pos = positionalArgs(rest);
     if (!pos[0]) throw new Error("Usage: branchwitness repair <artifact> [--target <outcomeId>] [--write <file>]");
