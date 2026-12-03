@@ -7,7 +7,9 @@
  * at the pinned commit into .cache/ (gitignored: third-party workbooks are NOT committed), and
  * records its SHA-256. Re-running with an existing manifest re-downloads exactly the pinned files.
  *
- * Usage:  node benchmarks/wild-corpus/build-manifest.mjs [--refresh]   (needs `gh` auth for the API)
+ * Usage:  node benchmarks/wild-corpus/build-manifest.mjs            (re-download pinned files, check SHA-256)
+ *         node benchmarks/wild-corpus/build-manifest.mjs --add      (append new SOURCES; existing pins kept)
+ *         node benchmarks/wild-corpus/build-manifest.mjs --refresh  (re-pin everything; needs `gh` auth)
  */
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -50,7 +52,33 @@ const SOURCES = [
   { repo: "Mohammed-ElDesouky/Fully-functional-KoboToolbox-surveys-xlsx", domain: "KoboToolbox surveys" },
   { repo: "brendenandoseh-code/cepa-household-survey-odk", domain: "Household survey (ODK)" },
   { repo: "moyinoluwaagbo/ckd-kobotoolbox-survey", domain: "Chronic kidney disease survey (Kobo)" },
+  // Wave 2: actively maintained repos (pushed on or after ACTIVE_SINCE), found with GitHub repo,
+  // topic and code search (odk, kobotoolbox, xlsform, cht, odk:xforms-version, jr:itext). Engine
+  // test fixtures, form-authoring tools and Collect app clones were left out.
+  { repo: "ZziemWellu/northern-health-platform", domain: "Community health modules (Northern Ghana, CHT)", wave: 2 },
+  { repo: "Sunyaekcomputing/CHT-Config", domain: "Community health (CHT configuration)", wave: 2 },
+  { repo: "datalyticscraft/cht-config-afyalafia", domain: "Community health (Afya Lafia, CHT)", wave: 2 },
+  { repo: "witash/cht-prcs-config-demo", domain: "Community health demo configuration (CHT)", wave: 2 },
+  { repo: "jkuester/cht-config-library", domain: "Library of example CHT configurations", wave: 2 },
+  { repo: "medic/cht-ui-builder", domain: "CHT form templates (UI builder)", wave: 2 },
+  { repo: "philimones-group/hds-explorer-server", domain: "Health & demographic surveillance (HDSS)", wave: 2 },
+  { repo: "BLSQ/iaso", domain: "Health data collection & microplanning (Iaso)", wave: 2 },
+  { repo: "CHW-Navigator/CHW-Navigator", domain: "Community health worker guidance", wave: 2 },
+  { repo: "mabhi02/ChatCHW", domain: "Community health worker decision support", wave: 2 },
+  { repo: "chrissyhroberts/ODK_Forms", domain: "Global health research forms (ODK)", wave: 2 },
+  { repo: "chrissyhroberts/Methodmesh_Desktop", domain: "Research method form library (ODK)", wave: 2 },
+  { repo: "anisalmiro/Dashboard_Vigilancia-Integrada", domain: "Integrated disease surveillance (Mozambique)", wave: 2 },
+  { repo: "boumkotna/kobo-protection-monitoring-far-north", domain: "Humanitarian protection monitoring (Far-North Cameroon, Kobo)", wave: 2 },
+  { repo: "Mwenza/fsec-data-pipeline", domain: "Food security survey (Kobo)", wave: 2 },
+  { repo: "abundance1uk/malaria-survey-kobotoolbox-excel", domain: "Malaria prevention survey (Kobo)", wave: 2 },
+  { repo: "llia0031-dotcom/placement-monitoring-kit", domain: "Placement monitoring kit (Kobo / ODK)", wave: 2 },
+  { repo: "MadniAbdulWahab/impact-survey-data-quality-toolkit", domain: "Impact survey toolkit (Kobo)", wave: 2 },
+  { repo: "The-Taimaka-Project/taimaka-respiration-rate", domain: "Child respiration rate (nutrition programme, ODK)", wave: 2 },
+  { repo: "SwissTPH/tricc", domain: "Clinical decision support content (TRICC, XLSForm output)", wave: 2 },
 ];
+
+/** "Actively maintained" for Wave 2: last push on or after this date. */
+const ACTIVE_SINCE = "2025-09-01";
 
 const SKIP_PATH = /(^|\/)(test|tests|spec|fixtures?|node_modules|dist|build|\.github|translations?|i18n)(\/|$)|pom\.xml$|AndroidManifest|\/res\//i;
 
@@ -70,16 +98,20 @@ async function download(repo, commit, p) {
   return buf;
 }
 
-async function build() {
+/** Pins one source repo at its current default-branch commit; returns its repo record and files (or null). */
+async function pinRepo(src) {
   const files = [];
-  const repos = [];
-  for (const src of SOURCES) {
+  {
     let meta;
     try {
       meta = gh([`repos/${src.repo}`]);
     } catch (err) {
       console.log(`skip ${src.repo}: ${String(err).slice(0, 120)}`);
-      continue;
+      return null;
+    }
+    if (src.wave === 2 && meta.pushed_at < ACTIVE_SINCE) {
+      console.log(`skip ${src.repo}: last pushed ${meta.pushed_at}, before ${ACTIVE_SINCE}`);
+      return null;
     }
     const commit = gh([`repos/${src.repo}/commits/${meta.default_branch}`]).sha;
     const tree = gh([`repos/${src.repo}/git/trees/${commit}?recursive=1`]).tree.filter((t) => t.type === "blob");
@@ -133,27 +165,65 @@ async function build() {
         url: `https://github.com/${src.repo}/blob/${commit}/${t.path.split("/").map(encodeURIComponent).join("/")}`,
       });
     }
-    repos.push({
+    const repo = {
       repo: src.repo,
       domain: src.domain,
+      wave: src.wave ?? 1,
       commit,
       license: meta.license?.spdx_id ?? "NONE (all rights reserved; file not redistributed)",
       defaultBranch: meta.default_branch,
       pushedAt: meta.pushed_at,
+      activelyMaintained: meta.pushed_at >= ACTIVE_SINCE,
       formsInManifest: kept,
       formsAvailable: picked.length,
-    });
+    };
     console.log(`${src.repo}@${commit.slice(0, 7)} ${meta.license?.spdx_id ?? "no-license"}: ${kept}/${picked.length} forms`);
+    return { repo, files: files.map((f) => ({ ...f, wave: src.wave ?? 1 })) };
   }
-  const manifest = {
-    builtAt: new Date().toISOString(),
-    note: "Third-party files are referenced by repo, pinned commit, path and SHA-256 only. They are downloaded to .cache/ (gitignored) and are not committed to this repository.",
-    maxPerRepo: MAX_PER_REPO,
-    repos,
-    files,
-  };
+}
+
+const NOTE =
+  "Third-party files are referenced by repo, pinned commit, path and SHA-256 only. They are downloaded to .cache/ (gitignored) and are not committed to this repository.";
+
+async function build() {
+  const files = [];
+  const repos = [];
+  for (const src of SOURCES) {
+    const r = await pinRepo(src);
+    if (!r) continue;
+    repos.push(r.repo);
+    files.push(...r.files);
+  }
+  const manifest = { builtAt: new Date().toISOString(), note: NOTE, activeSince: ACTIVE_SINCE, maxPerRepo: MAX_PER_REPO, repos, files };
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   console.log(`\n${files.length} forms from ${repos.length} repositories -> ${path.relative(process.cwd(), manifestPath)}`);
+}
+
+/**
+ * Appends sources not yet in the manifest (Wave 2) without re-pinning existing repos, so every
+ * earlier finding keeps pointing at the exact commit it was verified on.
+ */
+async function addNew() {
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const have = new Set(manifest.repos.map((r) => r.repo));
+  for (const r of manifest.repos) {
+    r.wave ??= 1;
+    r.activelyMaintained ??= r.pushedAt >= ACTIVE_SINCE;
+  }
+  for (const f of manifest.files) f.wave ??= 1;
+  for (const src of SOURCES) {
+    if (have.has(src.repo)) continue;
+    const r = await pinRepo(src);
+    if (!r) continue;
+    manifest.repos.push(r.repo);
+    manifest.files.push(...r.files);
+  }
+  manifest.activeSince = ACTIVE_SINCE;
+  manifest.wave2AddedAt = new Date().toISOString();
+  manifest.note = NOTE;
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  const w2 = manifest.repos.filter((r) => r.wave === 2);
+  console.log(`\n${manifest.files.length} forms from ${manifest.repos.length} repositories (Wave 2: ${w2.length} repos, ${manifest.files.filter((f) => f.wave === 2).length} forms)`);
 }
 
 /** Re-download the pinned files of an existing manifest and verify their SHA-256. */
@@ -174,6 +244,7 @@ async function hydrate() {
 export { cacheFile };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (fs.existsSync(manifestPath) && !process.argv.includes("--refresh")) await hydrate();
+  if (process.argv.includes("--add")) await addNew();
+  else if (fs.existsSync(manifestPath) && !process.argv.includes("--refresh")) await hydrate();
   else await build();
 }

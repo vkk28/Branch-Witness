@@ -36,6 +36,8 @@ jobs:
 
       - name: Build all workspace packages and apps
         run: pnpm build
+      - name: Committed GitHub Action bundle matches the sources
+        run: git diff --exit-code -- action/bundle/
 
       - name: Core boundary isolation (0 domain imports)
         run: pnpm lint:boundaries

@@ -20,7 +20,8 @@ import type { DungeonRoomSpec } from "@branchwitness/adapter-cryptlock";
 import type { TriageFlowchartSpec, XFormArtifact } from "@branchwitness/adapter-xform";
 import { loadArtifactToIR } from "./artifact-loader.js";
 import { buildPrReport, wrapPrComment } from "./pr-report.js";
-import { stripArtifacts, synthesizeForArtifact } from "./repair-runner.js";
+import { runPrVerify } from "./pr-verify.js";
+import { stripArtifacts, synthesizeForArtifact, writeVerifiedXlsx } from "./repair-runner.js";
 
 function getFlagValue(args: string[], name: string): string | undefined {
   const idx = args.indexOf(name);
@@ -58,10 +59,14 @@ Usage:
   branchwitness gate --mode dag --baseline <before.xml|xlsx> --patched <after.xml|xlsx> --target <outcomeId> [--allow <id>] [--json] [--out <file>]
   branchwitness repair <artifact> [--target <outcomeId>] [--write <file>] [--json] [--out <file>]
                                    (MUS-guided repair synthesis: each candidate must pass the 3-check
-                                    gate AND replay concretely; --write saves the best certified repair)
+                                    gate AND replay concretely; --write saves the best certified repair.
+                                    --write out.xlsx on an .xlsx input rewrites only the edited relevant
+                                    cell, recompiles it with rxform, re-runs the gate and the replay)
   branchwitness pr-report --head <form> [--base <form>] [--path <repo path>] [--max-repairs N] [--out <file.md>]
                                    (Markdown PR report: SHA-256, blind diff + MUS, rxeval replay, scan,
                                     For Owner Review candidate patches; exit 2 when the head adds dead questions)
+  branchwitness pr-verify          (CI / GitHub Action: every .xlsx / .xml changed between $BASE_SHA and
+                                    $HEAD_SHA, one PR comment; env FAIL_ON_REGRESSION, POST_COMMENT, MAX_FORMS)
   branchwitness compile-spec <spec.md> [--json]
 Artifacts: .xml / .xlsx XForms, CryptLock room JSON, triage flowchart JSON ({ nodes }),
            escrow workflow JSON ({ id, version, refund, receipt }), or raw StateWorkflowIR JSON.
@@ -212,6 +217,11 @@ async function run(): Promise<number> {
     }
   }
 
+  if (cmd === "pr-verify") {
+    // Every changed form between BASE_SHA and HEAD_SHA (env); see pr-verify.ts and action.yml.
+    return (await runPrVerify()).exitCode;
+  }
+
   if (cmd === "pr-report") {
     const headPath = getFlagValue(rest, "--head");
     if (!headPath) throw new Error("Usage: branchwitness pr-report --head <form> [--base <form>] [--path <repo path>]");
@@ -261,10 +271,21 @@ async function run(): Promise<number> {
       const best = runs.find((r) => r.result.certified)?.result.certified;
       if (!best) throw new Error("--write: no certified repair to write");
       const art = best.artifact as XFormArtifact | DungeonRoomSpec | TriageFlowchartSpec | undefined;
-      const text =
-        art && "xml" in art ? art.xml : JSON.stringify(art ?? best.patchedIR, null, 2) + "\n";
-      fs.writeFileSync(writeTo, text, "utf8");
-      lines.push(`  Wrote certified repair to ${writeTo}`);
+      if (writeTo.toLowerCase().endsWith(".xlsx")) {
+        // Surgical one-cell workbook edit, accepted only after the round-trip checks pass.
+        const run = runs.find((r) => r.result.certified)!;
+        const res = await writeVerifiedXlsx(loaded, run.result, run.target!, writeTo);
+        lines.push(...res.lines);
+        if (!res.ok) {
+          emit(runs.map((r) => ({ target: r.target, ...stripArtifacts(r.result) })), lines.join("\n"));
+          return 2;
+        }
+      } else {
+        const text =
+          art && "xml" in art ? art.xml : JSON.stringify(art ?? best.patchedIR, null, 2) + "\n";
+        fs.writeFileSync(writeTo, text, "utf8");
+        lines.push(`  Wrote certified repair to ${writeTo}`);
+      }
     }
     emit(
       runs.map((r) => ({ target: r.target, ...stripArtifacts(r.result) })),

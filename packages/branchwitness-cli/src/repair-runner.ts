@@ -7,15 +7,18 @@
  *  - XForm .xml / .xlsx -> single-clause relevance edits, replay in milkway/rxeval Node WASM
  *  - triage flowchart JSON -> single-rule edits, replay in the flowchart interpreter
  */
+import fs from "node:fs";
 import path from "node:path";
 import {
   nodeRepairBackend,
+  verifyRepairGate,
   scanDagReachability,
   synthesizeVerifiedRepairs,
   type RepairSynthesisResult,
 } from "@branchwitness/core";
 import { CryptLockAdapter, type DungeonRoomSpec } from "@branchwitness/adapter-cryptlock";
 import {
+  buildVerifiedPatchedXlsx,
   createXFormAdapter,
   TriageFlowchartAdapter,
   xformReplayVerifier,
@@ -23,7 +26,7 @@ import {
   type XFormArtifact,
 } from "@branchwitness/adapter-xform";
 import { EscrowAdapter, type EscrowWorkflow } from "@branchwitness/custom-adapter";
-import type { LoadedArtifact } from "./artifact-loader.js";
+import { convertXlsxBytesViaRxform, type LoadedArtifact } from "./artifact-loader.js";
 import { replayWitnessInRxEvalNode } from "./xform-replay.js";
 
 export interface RepairRunOptions {
@@ -102,4 +105,44 @@ export async function synthesizeForArtifact(
     runs.push({ target: t, result });
   }
   return runs;
+}
+
+/**
+ * `repair --write out.xlsx`: picks the best certified single-edit XForm candidate, rewrites only its
+ * `relevant` cell in the original workbook, and writes the file only if the rewritten workbook
+ * recompiles with rxform to the original XForm with exactly that change, passes the 3-check gate
+ * against the original workbook, and replays the Check 2 witness in milkway/rxeval.
+ */
+export async function writeVerifiedXlsx(
+  loaded: LoadedArtifact,
+  result: RepairSynthesisResult<unknown>,
+  target: string,
+  outPath: string
+): Promise<{ ok: boolean; lines: string[] }> {
+  if (!/\.xlsx$/i.test(loaded.path)) {
+    return { ok: false, lines: ["  --write *.xlsx needs an .xlsx input workbook; write .xml instead"] };
+  }
+  const isSingle = (c: RepairSynthesisResult<unknown>["candidates"][number] | null) =>
+    Boolean(c && c.status === "CERTIFIED" && c.depth === 1 && (c.artifact as XFormArtifact | undefined)?.patch);
+  // The reported best certified repair when it is one cell edit, else the first certified single edit.
+  const single = isSingle(result.certified) ? result.certified! : result.candidates.find(isSingle);
+  if (!single) return { ok: false, lines: ["  No certified single-edit candidate to apply to the workbook"] };
+  const res = await buildVerifiedPatchedXlsx({
+    xlsx: new Uint8Array(fs.readFileSync(loaded.path)),
+    fileName: path.basename(loaded.path),
+    patch: (single.artifact as XFormArtifact).patch!,
+    targetOutcomeId: target,
+    allowedChangedOutcomes: single.allowedChangedOutcomes,
+    convert: (bytes, name) => convertXlsxBytesViaRxform(bytes, name),
+    verifyRepairGate,
+    replay: replayWitnessInRxEvalNode,
+  });
+  const lines = [
+    `  Patched workbook (For Owner Review): ${single.label}`,
+    ...res.checks.map((c) => `    [${c.passed ? "PASS" : "FAIL"}] ${c.name}: ${c.detail}`),
+  ];
+  if (res.edit) lines.push(`    ${res.edit.name} relevant: "${res.edit.before}" -> "${res.edit.after || "(blank)"}"`);
+  if (!res.ok || !res.bytes) return { ok: false, lines: [...lines, "  Not written: the patched workbook did not pass every check"] };
+  fs.writeFileSync(outPath, res.bytes);
+  return { ok: true, lines: [...lines, `  Wrote verified patched workbook to ${outPath}`] };
 }

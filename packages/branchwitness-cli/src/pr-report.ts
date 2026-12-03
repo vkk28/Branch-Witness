@@ -19,7 +19,7 @@ import {
   type DagReachabilityScanResult,
   type ScalarValue,
 } from "@branchwitness/core";
-import { parseXFormXml, type XFormArtifact, type XFormEngineReplay } from "@branchwitness/adapter-xform";
+import { parseXFormXml, xformWitnessAnswers, type XFormArtifact, type XFormEngineReplay } from "@branchwitness/adapter-xform";
 import { loadArtifactToIR, type LoadedArtifact } from "./artifact-loader.js";
 import { synthesizeForArtifact, type RepairRun } from "./repair-runner.js";
 import { replayWitnessInRxEvalNode } from "./xform-replay.js";
@@ -133,7 +133,7 @@ export async function buildPrReport(input: PrReportInput): Promise<PrReportResul
         "",
         "**Replay a family interview / respondent (Z3 witness):**",
         "",
-        ...inputsTable(d.witnessInputs, labels),
+        ...inputsTable(xformWitnessAnswers(d.witnessInputs, head.xml).answers, labels),
         ""
       );
       lines.push(replayLine("Base", d.outcomeId, await safeReplay(base?.xml, d.witnessInputs, d.outcomeId)));

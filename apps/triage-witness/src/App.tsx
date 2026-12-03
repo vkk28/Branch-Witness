@@ -34,13 +34,14 @@ import {
   type Z3WorkerProgress,
 } from "@branchwitness/core/browser";
 import {
+  buildVerifiedPatchedXlsx,
   createXFormAdapter,
   TriageFlowchartAdapter,
   xformReplayVerifier,
   type XFormArtifact,
 } from "@branchwitness/adapter-xform";
 import { LiveInterview } from "./components/LiveInterview";
-import { RepairCandidates } from "./components/RepairCandidates";
+import { RepairCandidates, type XlsxDownloadState } from "./components/RepairCandidates";
 import { buildVerificationReport, sha256Hex } from "./report/markdown-report";
 
 const ExplorerDrawer = lazy(() => import("./components/ExplorerDrawer"));
@@ -73,6 +74,11 @@ interface LoadedWorkbookPair {
   afterSha256: string;
   beforeBytes: number;
   afterBytes: number;
+  /** Original workbook bytes when the form came from an .xlsx (for the patched .xlsx download). */
+  beforeXlsx?: Uint8Array;
+  afterXlsx?: Uint8Array;
+  beforeFileName?: string;
+  afterFileName?: string;
 }
 
 /** Single-form scan: which questions can never be asked, with the XForm kept for repair synthesis. */
@@ -80,7 +86,10 @@ interface ScanRun {
   form: string;
   xml: string;
   result: DagReachabilityScanResult;
+  /** The scanned .xlsx workbook, when the form is one (enables the verified patched .xlsx download). */
+  xlsx?: { bytes: Uint8Array; fileName: string };
 }
+
 
 const XFORM_ADAPTER = createXFormAdapter(replayWitnessInEngines);
 const XFORM_REPLAY = xformReplayVerifier(replayWitnessInEngines);
@@ -127,6 +136,7 @@ interface CompiledForm {
   xml: string;
   rxformMs: number;
   bindCount: number;
+  xlsx?: { bytes: Uint8Array; fileName: string };
 }
 
 interface WhoFixComparison {
@@ -140,14 +150,16 @@ interface WhoFixComparison {
 }
 
 /** Reads an uploaded .xml as text, or converts an .xlsx with rxform WASM in the browser. */
-async function readFormFile(file: File): Promise<{ xml: string; elapsedMs: number; sha256: string; bytes: number }> {
+async function readFormFile(
+  file: File
+): Promise<{ xml: string; elapsedMs: number; sha256: string; bytes: number; xlsx?: Uint8Array }> {
   const buf = new Uint8Array(await file.arrayBuffer());
   const sha256 = await sha256Hex(buf);
   if (file.name.toLowerCase().endsWith(".xml")) {
     return { xml: new TextDecoder().decode(buf), elapsedMs: 0, sha256, bytes: buf.byteLength };
   }
   const conv = await convertXlsxBytesInBrowser(buf, file.name.replace(/\.[^.]+$/, ""));
-  return { xml: conv.xml, elapsedMs: conv.elapsedMs, sha256, bytes: buf.byteLength };
+  return { xml: conv.xml, elapsedMs: conv.elapsedMs, sha256, bytes: buf.byteLength, xlsx: buf };
 }
 
 /** Variables referenced by the given clauses (minus internal relevance flags), for the live interview. */
@@ -161,8 +173,8 @@ function varsOfClauses(ir: StateWorkflowIR, clauseIds: string[]): string[] {
   return [...out];
 }
 
-function downloadText(filename: string, text: string, mime: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+function downloadText(filename: string, text: string | Uint8Array, mime: string) {
+  const url = URL.createObjectURL(new Blob([text as BlobPart], { type: mime }));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -334,6 +346,7 @@ export const App: React.FC = () => {
   const [flowRepairs, setFlowRepairs] = useState<Record<string, RepairSynthesisResult<TriageFlowchartSpec>>>({});
   const [repairRunning, setRepairRunning] = useState<string | null>(null);
   const [repairError, setRepairError] = useState<string | null>(null);
+  const [xlsxDownloads, setXlsxDownloads] = useState<Record<string, XlsxDownloadState>>({});
 
   // Real Z3 witness for the finding, replayed in both engines on v1.1 and v2.0
   const [fieldLabels, setFieldLabels] = useState<Record<string, string>>({});
@@ -430,6 +443,10 @@ export const App: React.FC = () => {
             afterSha256: h2,
             beforeBytes: b1.byteLength,
             afterBytes: b2.byteLength,
+            beforeXlsx: new Uint8Array(b1),
+            afterXlsx: new Uint8Array(b2),
+            beforeFileName: "WHO_VA_2022_1_1.xlsx",
+            afterFileName: "WHO_VA_2022_2_0.xlsx",
           });
         }
       } finally {
@@ -516,12 +533,14 @@ export const App: React.FC = () => {
     if (whoFixForm) return whoFixForm;
     const resp = await fetch(WHO_FIX.fixtureUrl);
     if (!resp.ok) throw new Error(`Could not load ${WHO_FIX.fixtureUrl} (${resp.status})`);
-    const conv = await convertXlsxBytesInBrowser(new Uint8Array(await resp.arrayBuffer()), "WHO_VA_2022_2_0_fix_3eb71a0");
+    const fixBytes = new Uint8Array(await resp.arrayBuffer());
+    const conv = await convertXlsxBytesInBrowser(fixBytes, "WHO_VA_2022_2_0_fix_3eb71a0");
     const form: CompiledForm = {
       label: WHO_FIX.label,
       xml: conv.xml,
       rxformMs: conv.elapsedMs,
       bindCount: compileXFormXmlToIR(conv.xml, "WHO_VA_2022_2_0_fix_3eb71a0").summary.bindCount,
+      xlsx: { bytes: fixBytes, fileName: "WHO_VA_2022_2_0_fix_3eb71a0.xlsx" },
     };
     setWhoFixForm(form);
     return form;
@@ -567,9 +586,13 @@ export const App: React.FC = () => {
     setScanResult(null);
     setScanProgress({ done: 0, total: 0 });
     try {
-      let form: { label: string; xml: string };
-      if (scanSource === "before") form = { label: workbookPair.beforeLabel, xml: workbookPair.xmlBefore };
-      else if (scanSource === "after") form = { label: workbookPair.afterLabel, xml: workbookPair.xmlAfter };
+      let form: { label: string; xml: string; xlsx?: { bytes: Uint8Array; fileName: string } };
+      const pairXlsx = (bytes: Uint8Array | undefined, fileName: string | undefined) =>
+        bytes && fileName ? { bytes, fileName } : undefined;
+      if (scanSource === "before")
+        form = { label: workbookPair.beforeLabel, xml: workbookPair.xmlBefore, xlsx: pairXlsx(workbookPair.beforeXlsx, workbookPair.beforeFileName) };
+      else if (scanSource === "after")
+        form = { label: workbookPair.afterLabel, xml: workbookPair.xmlAfter, xlsx: pairXlsx(workbookPair.afterXlsx, workbookPair.afterFileName) };
       else if (scanSource === "who-fix") form = await loadWhoFixForm();
       else if (scanUpload) form = scanUpload;
       else throw new Error("Choose a .xlsx or .xml file to check first.");
@@ -579,8 +602,9 @@ export const App: React.FC = () => {
       const result = await client.scanDagReachability(compiled.ir, {
         onProgress: (done, total) => setScanProgress({ done, total }),
       });
-      setScanResult({ form: form.label, xml: form.xml, result });
+      setScanResult({ form: form.label, xml: form.xml, result, xlsx: form.xlsx });
       setScanRepairs({});
+      setXlsxDownloads({});
     } catch (err) {
       setScanError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -641,6 +665,49 @@ export const App: React.FC = () => {
         setRepairError(err instanceof Error ? err.message : String(err));
       } finally {
         setRepairRunning(null);
+      }
+    },
+    [scanResult]
+  );
+
+  /**
+   * "Download Patched .xlsx (For Owner Review)": rewrites only the edited question's relevant cell in
+   * the scanned workbook, compiles the new bytes with rxform WASM, re-runs the 3-check gate against
+   * the original workbook's IR, and replays the Check 2 witness in @getodk/xforms-engine and rxeval.
+   * The file is offered only when every check passes, so the download is the verified artifact.
+   */
+  const handleDownloadPatchedXlsx = useCallback(
+    async (outcomeId: string, c: VerifiedRepairCandidate<XFormArtifact>) => {
+      const client = workerClientRef.current;
+      const patch = c.artifact?.patch;
+      if (!client || !scanResult?.xlsx || !patch) return;
+      const key = `${outcomeId}::${c.id}`;
+      const { bytes, fileName } = scanResult.xlsx;
+      const outName = `${fileName.replace(/\.xlsx$/i, "")}_owner_review.xlsx`;
+      setXlsxDownloads((prev) => ({ ...prev, [key]: { status: "running", checks: [] } }));
+      try {
+        const res = await buildVerifiedPatchedXlsx({
+          xlsx: bytes,
+          fileName,
+          patch,
+          targetOutcomeId: outcomeId,
+          allowedChangedOutcomes: c.allowedChangedOutcomes,
+          convert: async (b, name) => (await convertXlsxBytesInBrowser(b, name)).xml,
+          verifyRepairGate: (input) => client.verifyRepairGate(input),
+          replay: replayWitnessInEngines,
+        });
+        setXlsxDownloads((prev) => ({
+          ...prev,
+          [key]: { status: res.ok ? "ok" : "failed", checks: res.checks, cell: res.edit?.cell, fileName: res.ok ? outName : undefined },
+        }));
+        if (res.ok && res.bytes) {
+          downloadText(outName, res.bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        }
+      } catch (err) {
+        setXlsxDownloads((prev) => ({
+          ...prev,
+          [key]: { status: "failed", checks: [], error: err instanceof Error ? err.message : String(err) },
+        }));
       }
     },
     [scanResult]
@@ -716,9 +783,15 @@ export const App: React.FC = () => {
   const handleScanUpload = async (file: File) => {
     setScanError(null);
     try {
-      const { xml, elapsedMs } = await readFormFile(file);
+      const { xml, elapsedMs, xlsx } = await readFormFile(file);
       const { summary } = compileXFormXmlToIR(xml, file.name);
-      setScanUpload({ label: file.name, xml, rxformMs: elapsedMs, bindCount: summary.bindCount });
+      setScanUpload({
+        label: file.name,
+        xml,
+        rxformMs: elapsedMs,
+        bindCount: summary.bindCount,
+        xlsx: xlsx ? { bytes: xlsx, fileName: file.name } : undefined,
+      });
       setScanRepairs({});
       setScanSource("upload");
       setScanResult(null);
@@ -729,7 +802,7 @@ export const App: React.FC = () => {
 
   // Upload custom .xlsx or .xml form pair
   const handleFileUpload = async (slot: "before" | "after", file: File) => {
-    const { xml, elapsedMs, sha256, bytes } = await readFormFile(file);
+    const { xml, elapsedMs, sha256, bytes, xlsx } = await readFormFile(file);
     const { summary } = compileXFormXmlToIR(xml, file.name);
     setWorkbookPair((prev) => {
       const base: LoadedWorkbookPair = prev ?? {
@@ -755,6 +828,8 @@ export const App: React.FC = () => {
             bindCountBefore: summary.bindCount,
             beforeSha256: sha256,
             beforeBytes: bytes,
+            beforeXlsx: xlsx,
+            beforeFileName: file.name,
           }
         : {
             ...base,
@@ -764,6 +839,8 @@ export const App: React.FC = () => {
             bindCountAfter: summary.bindCount,
             afterSha256: sha256,
             afterBytes: bytes,
+            afterXlsx: xlsx,
+            afterFileName: file.name,
           };
     });
     setDiffResult(null);
@@ -1720,6 +1797,14 @@ export const App: React.FC = () => {
                               result={scanRepairs[u.outcomeId]}
                               labels={{ ...scanLabels, ...fieldLabels }}
                               target={u.outcomeId}
+                              onDownloadXlsx={
+                                scanResult.xlsx ? (c) => void handleDownloadPatchedXlsx(u.outcomeId, c) : undefined
+                              }
+                              xlsxDownloads={Object.fromEntries(
+                                Object.entries(xlsxDownloads)
+                                  .filter(([k]) => k.startsWith(`${u.outcomeId}::`))
+                                  .map(([k, v]) => [k.slice(u.outcomeId.length + 2), v])
+                              )}
                             />
                           )}
                         </li>

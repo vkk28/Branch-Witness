@@ -32,6 +32,7 @@ import {
   replayCryptLockSteps,
   type DungeonRoomSpec,
 } from "@branchwitness/adapter-cryptlock";
+import { parseXFormXml, xformWitnessAnswers } from "@branchwitness/adapter-xform";
 import {
   compileDungeonSpecToIR,
   compileXFormXml,
@@ -88,10 +89,21 @@ function indexXFormBinds(xml: string): XFormBindIndex {
 
 type XFormReplayStep = { label: string; sets: Record<string, string> };
 
-/** Accepts a witness map `{ field: value }` or an array of `{ label?, sets }` steps. */
-function normalizeXFormSteps(parsed: unknown): XFormReplayStep[] {
-  const toSets = (obj: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, String(v)]));
+/**
+ * Accepts a witness map `{ field: value }` or an array of `{ label?, sets }` steps. select_multiple
+ * option Booleans from a Z3 witness (`question#option: true`) become one space-separated answer;
+ * options that cannot be named (outside a dynamic choice list) are reported in `unresolved`.
+ */
+function normalizeXFormSteps(parsed: unknown, xml: string, unresolved: Array<{ field: string; reason: string }>): XFormReplayStep[] {
+  const summary = parseXFormXml(xml);
+  const toSets = (obj: Record<string, unknown>) => {
+    const scalar = Object.fromEntries(
+      Object.entries(obj).map(([k, v]) => [k, typeof v === "boolean" || typeof v === "number" ? v : String(v)])
+    );
+    const { answers, unresolved: missing } = xformWitnessAnswers(scalar, summary);
+    for (const m of missing) unresolved.push({ field: m, reason: "select_multiple answer has no real choice value" });
+    return Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, String(v)]));
+  };
   if (Array.isArray(parsed)) {
     return parsed.map((s, i) => {
       if (!s || typeof s !== "object" || typeof (s as { sets?: unknown }).sets !== "object") {
@@ -133,7 +145,7 @@ function replayXFormWithRxEval(opts: {
     return null;
   };
 
-  const steps = normalizeXFormSteps(opts.parsedSteps);
+  const steps = normalizeXFormSteps(opts.parsedSteps, opts.xml, unresolved);
   // Keys are reported back using the caller's own field names.
   const nameToPath = new Map<string, string>();
   const calculatedRequests: Array<{ field: string; path: string; requested: string }> = [];

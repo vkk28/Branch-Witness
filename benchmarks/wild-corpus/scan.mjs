@@ -37,8 +37,9 @@ import {
 import { compileXFormXmlToIR, parseXFormXml, rewriteBindRelevant, splitXPathConjuncts } from "../../packages/adapter-xform/dist/index.js";
 import { convertXlsxToXmlViaRxform } from "../../packages/branchwitness-cli/dist/index.js";
 import { cacheFile } from "./build-manifest.mjs";
-import { odkSession, rxevalReplay, formIndex, RXEVAL_LABEL, ODK_LABEL } from "./engines.mjs";
-import { buildSoundIR, choiceValues, exclusionReasons, formStructure, OTHER_VALUE } from "./sound-core.mjs";
+import { odkSession, rxevalReplay, formIndex, RXEVAL_LABEL, ODK_LABEL, withAnswer } from "./engines.mjs";
+import { closeEnketo, enketoSession, ENKETO_LABEL } from "./enketo-engine.mjs";
+import { buildSoundIR, choiceValues, exclusionReasons, formStructure, OTHER_VALUE, selectMultipleInCone } from "./sound-core.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
@@ -79,16 +80,43 @@ function rawRows(f, names, lists) {
   }
 }
 
-/** Questions (non rel__) mentioned in the conclusions of the MUS clauses. */
+/** Questions (non rel__) mentioned in the conclusions of the MUS clauses (select_multiple options -> their question). */
 function musQuestions(ir, mus) {
   const out = new Set();
   for (const c of mus.clauses) {
     const clause = ir.clauses.find((x) => x.id === c.id);
     if (!clause) continue;
     const conj = clause.expr.op === "implies" ? clause.expr.conclusion : clause.expr;
-    for (const v of extractExprVars(conj)) if (!v.startsWith("rel__")) out.add(v);
+    for (const v of extractExprVars(conj)) if (!v.startsWith("rel__")) out.add(v.split("#")[0]);
   }
   return [...out];
+}
+
+/** select_multiple options named in the MUS conclusions, by question. */
+function musOptions(ir, mus) {
+  const out = new Map();
+  for (const c of mus.clauses) {
+    const clause = ir.clauses.find((x) => x.id === c.id);
+    if (!clause) continue;
+    const conj = clause.expr.op === "implies" ? clause.expr.conclusion : clause.expr;
+    for (const v of extractExprVars(conj)) {
+      const i = v.indexOf("#");
+      if (i <= 0 || v.slice(i + 1).startsWith("__")) continue;
+      const q = v.slice(0, i);
+      out.set(q, new Set([...(out.get(q) ?? []), v.slice(i + 1)]));
+    }
+  }
+  return out;
+}
+
+/**
+ * Multi-rule = the MUS has at least two relevance rules on at least two different questions or
+ * groups (the WHO Id10304_a shape). Single-field choice-code typos have a one-rule MUS.
+ */
+function musShape(mus) {
+  const rules = mus.clauses.filter((c) => /^(rel_.+_c\d+|parent_rel_.+_\d+)$/.test(c.id));
+  const owners = new Set(rules.map((c) => c.sourceRef));
+  return { rules: rules.length, owners: owners.size, multiRule: rules.length >= 2 && owners.size >= 2 };
 }
 
 /** The XForm with exactly one relevance conjunct of the MUS clause removed (or null if not expressible). */
@@ -104,14 +132,26 @@ function relaxedXml(xml, binds, clauseId, clauseSourceRef) {
   return { xml: rewriteBindRelevant(xml, bind.nodeset, rest.length ? rest.join(" and ") : null), removed: parts[k], nodeset: bind.nodeset, before: bind.relevant, after: rest.join(" and ") || null };
 }
 
-function enumerationDomains(ir, vars, choices, binds) {
+function subsets(values) {
+  const out = [];
+  for (let m = 0; m < 1 << values.length; m++) out.push(values.filter((_, i) => m & (1 << i)).join(" "));
+  return out;
+}
+
+function enumerationDomains(ir, vars, choices, binds, options = new Map()) {
   const byShort = new Map(binds.map((b) => [b.shortName, b.nodeset]));
   const doms = {};
   for (const name of vars) {
     const v = ir.vars.find((x) => x.name === name);
     const ns = byShort.get(name);
     const ch = ns ? choices.get(ns) : undefined;
-    if (ch && !ch.dynamic && ch.values.length > 0) doms[name] = ["", ...ch.values];
+    if (ch?.kind === "select" && !ch.dynamic && ch.values.length > 0) {
+      // select_multiple: every subset of the options the MUS names plus one other real option
+      // (subsets of all options when the list is small).
+      const named = [...(options.get(name) ?? [])].filter((o) => ch.values.includes(o));
+      const pool = ch.values.length <= 5 ? ch.values : [...named, ...ch.values.filter((o) => !named.includes(o)).slice(0, 1)];
+      doms[name] = subsets(pool);
+    } else if (ch && !ch.dynamic && ch.values.length > 0) doms[name] = ["", ...ch.values];
     else if (v?.type === "int") {
       const lits = new Set([""]);
       for (const c of ir.clauses) {
@@ -179,12 +219,20 @@ function levenshtein(a, b) {
 async function verifyInEngines(xml, binds, soundIR, productionIR, target, mus, choices) {
   const index = formIndex(xml);
   const odk = await withTimeout(odkSession(xml), 60_000, "xforms-engine load");
-  const engines = { [RXEVAL_LABEL]: true, [ODK_LABEL]: !odk.error };
-  const result = { odkLoadError: odk.error ?? null, nearMiss: [], positive: [], exhaustive: null };
-  const run = (inputs, t, formXml, session) => {
+  let enk;
+  try {
+    enk = await enketoSession(xml);
+  } catch (err) {
+    enk = { error: String(err.message ?? err).slice(0, 200) };
+  }
+  const engines = { [RXEVAL_LABEL]: true, [ODK_LABEL]: !odk.error, [ENKETO_LABEL]: !enk.error };
+  const result = { odkLoadError: odk.error ?? null, enketoLoadError: enk.error ?? null, enketoStubbedInstances: enk.stubbedInstances ?? [], nearMiss: [], positive: [], exhaustive: null };
+  const sessions = [];
+  const run = async (inputs, t, formXml, session, enketo) => {
     const rx = rxevalReplay(formXml, inputs, t, formIndex(formXml));
     const od = session && !session.error ? session.replay(inputs, t) : null;
-    return { rxeval: rx, odk: od };
+    const en = enketo && !enketo.error ? await enketo.replay(inputs, t) : null;
+    return { rxeval: rx, odk: od, enketo: en, unresolved: rx.unresolved ?? [] };
   };
   // Witnesses: prefer the production model (its calculate encoding matches the engines), relaxed by
   // dropping one MUS rule; fall back to the sound model. Either way the engines, not Z3, decide.
@@ -212,24 +260,39 @@ async function verifyInEngines(xml, binds, soundIR, productionIR, target, mus, c
     }
     if (!w) continue;
     contexts.push(w);
-    const near = run(w, target, xml, odk);
-    result.nearMiss.push({ relaxedClause: c.id, witnessModel: model, witness: w, rxevalTargetVisible: near.rxeval.targetVisible, odkTargetVisible: near.odk?.targetVisible ?? null });
+    const near = await run(w, target, xml, odk, enk);
+    result.nearMiss.push({
+      relaxedClause: c.id,
+      witnessModel: model,
+      witness: w,
+      unresolved: near.unresolved,
+      rxevalTargetVisible: near.rxeval.targetVisible,
+      odkTargetVisible: near.odk?.targetVisible ?? null,
+      enketoTargetVisible: near.enketo?.targetVisible ?? null,
+    });
     const rel = relaxedXml(xml, binds, c.id, c.sourceRef);
     if (rel?.xml) {
       const relOdk = engines[ODK_LABEL] ? await withTimeout(odkSession(rel.xml), 60_000, "xforms-engine load (patched)") : null;
-      const pos = run(w, target, rel.xml, relOdk);
+      let relEnk = null;
+      if (engines[ENKETO_LABEL]) {
+        relEnk = await enketoSession(rel.xml).catch((err) => ({ error: String(err.message ?? err) }));
+        if (relEnk.close) sessions.push(relEnk);
+      }
+      const pos = await run(w, target, rel.xml, relOdk, relEnk);
       result.positive.push({
         relaxedClause: c.id,
         removedCondition: rel.removed,
         witnessModel: model,
+        unresolved: pos.unresolved,
         rxevalTargetVisible: pos.rxeval.targetVisible,
         odkTargetVisible: pos.odk?.targetVisible ?? null,
-        hiddenAnswers: [...new Set([...pos.rxeval.hidden, ...(pos.odk?.hidden ?? [])])],
+        enketoTargetVisible: pos.enketo?.targetVisible ?? null,
+        hiddenAnswers: [...new Set([...pos.rxeval.hidden, ...(pos.odk?.hidden ?? []), ...(pos.enketo?.hidden ?? [])])],
       });
     }
   }
   const vars = musQuestions(soundIR, mus);
-  const doms = enumerationDomains(soundIR, vars, choices, binds);
+  const doms = enumerationDomains(soundIR, vars, choices, binds, musOptions(soundIR, mus));
   if (!doms) result.exhaustive = { skipped: "a question in the MUS has no enumerable domain" };
   else {
     const total = Object.values(doms).reduce((n, d) => n * d.length, 1);
@@ -240,26 +303,41 @@ async function verifyInEngines(xml, binds, soundIR, productionIR, target, mus, c
       const ctxs = (contexts.length ? contexts : [{}]).slice(0, 3);
       for (const ctx of ctxs) {
         for (const combo of combos(doms)) {
-          const inputs = { ...ctx, ...combo };
-          for (const k of Object.keys(inputs)) if (inputs[k] === "") delete inputs[k];
-          const r = run(inputs, target, xml, odk);
+          let inputs = { ...ctx };
+          for (const [k, v] of Object.entries(combo)) inputs = withAnswer(inputs, k, v);
+          const r = await run(inputs, target, xml, odk, enk);
           runs++;
-          if (r.rxeval.targetVisible || r.odk?.targetVisible) shown++;
+          if (r.rxeval.targetVisible || r.odk?.targetVisible || r.enketo?.targetVisible) shown++;
         }
       }
       result.exhaustive = { questions: vars, domains: doms, contexts: ctxs.length, runsPerEngine: runs, targetShown: shown, engines: Object.keys(engines).filter((k) => engines[k]) };
     }
   }
-  const nearOk = result.nearMiss.length > 0 && result.nearMiss.every((n) => !n.rxevalTargetVisible && n.odkTargetVisible === false);
-  const posOk = result.positive.some((p) => p.rxevalTargetVisible && p.odkTargetVisible === true);
-  const exOk = result.exhaustive && !result.exhaustive.skipped && result.exhaustive.targetShown === 0 && result.exhaustive.engines.length === 2;
-  result.status = odk.error
-    ? "UNCONFIRMED_ODK_LOAD_FAILED"
+  // rxeval plus at least one of @getodk/xforms-engine / Enketo must load; every loaded engine must agree.
+  const loaded = Object.keys(engines).filter((k) => engines[k]);
+  const second = engines[ODK_LABEL] || engines[ENKETO_LABEL];
+  const hiddenEverywhere = (n) =>
+    n.unresolved.length === 0 &&
+    !n.rxevalTargetVisible &&
+    (!engines[ODK_LABEL] || n.odkTargetVisible === false) &&
+    (!engines[ENKETO_LABEL] || n.enketoTargetVisible === false);
+  const shownEverywhere = (p) =>
+    p.unresolved.length === 0 &&
+    p.rxevalTargetVisible &&
+    (!engines[ODK_LABEL] || p.odkTargetVisible === true) &&
+    (!engines[ENKETO_LABEL] || p.enketoTargetVisible === true);
+  const nearOk = result.nearMiss.length > 0 && result.nearMiss.every(hiddenEverywhere);
+  const posOk = result.positive.some(shownEverywhere);
+  const exOk = result.exhaustive && !result.exhaustive.skipped && result.exhaustive.targetShown === 0 && result.exhaustive.engines.length >= 2;
+  result.engines = loaded;
+  result.status = !second
+    ? "UNCONFIRMED_SECOND_ENGINE_LOAD_FAILED"
     : nearOk && posOk && exOk
-      ? "CONFIRMED_BOTH_ENGINES"
+      ? "CONFIRMED_REAL_ENGINES"
       : nearOk && posOk
-        ? "CONFIRMED_BOTH_ENGINES_NO_EXHAUSTIVE"
+        ? "CONFIRMED_REAL_ENGINES_NO_EXHAUSTIVE"
         : "UNCONFIRMED_ENGINE_DISAGREES";
+  for (const sess of [enk, ...sessions]) await sess?.close?.().catch(() => {});
   return result;
 }
 
@@ -290,9 +368,10 @@ async function scanForm(f) {
   }
   rec.outcomes = scan.totalOutcomesChecked;
   rec.productionUnreachable = scan.unreachable.map((u) => u.outcomeId);
-  const structure = formStructure(xml);
   const choices = choiceValues(xml);
+  const structure = { ...formStructure(xml), selects: choices, excludeSelectMultiple: process.argv.includes("--exclude-select-multiple") };
   const sound = buildSoundIR(ir, binds, structure);
+  rec.selectMultipleQuestions = structure.selectMultipleNodesets.size;
   rec.soundDroppedClauses = sound.dropped.length;
   rec.candidates = [];
   const soundUnreachable = new Map();
@@ -314,6 +393,21 @@ async function scanForm(f) {
       continue;
     }
     cand.soundMus = r.mus.clauses;
+    cand.musShape = musShape(r.mus);
+    if (cand.musShape.multiRule) {
+      // Catch-22 (the WHO Id10304_a shape): every other question / group in the MUS can be asked on
+      // its own, so no single rule is dead by itself; the conflict exists only between rules.
+      const owners = [...new Set(r.mus.clauses.map((c) => c.sourceRef))].filter((ns) => ns && ns !== u.sourceRef);
+      const ownerStatus = [];
+      for (const ns of owners) {
+        const o = sound.ir.outcomes.find((x) => x.sourceRef === ns);
+        const st = o ? (await checkDagReachabilityAndMus(sound.ir, o.id)).status : "UNKNOWN";
+        ownerStatus.push({ question: o?.id ?? ns, status: st });
+      }
+      cand.musShape.otherQuestions = ownerStatus;
+      cand.musShape.catch22 = ownerStatus.every((x) => x.status === "SAT");
+    }
+    cand.selectMultipleInCone = selectMultipleInCone(sound.ir, u.outcomeId, binds, structure);
     const excl = exclusionReasons(sound.ir, u.outcomeId, r.mus, binds, structure);
     if (excl.length) {
       cand.stage = "excluded";
@@ -384,7 +478,8 @@ const files = calibrate
     }))
   : manifest.files.filter((f) => !only || f.repo === only);
 
-const FORM_TIMEOUT_MS = 300_000;
+// Generous: Enketo replays (headless Chrome) dominate the time of forms with survivors.
+const FORM_TIMEOUT_MS = 900_000;
 const CONCURRENCY = Number(process.env.SCAN_CONCURRENCY ?? 4);
 
 if (process.argv.includes("--worker")) {
@@ -396,6 +491,7 @@ if (process.argv.includes("--worker")) {
   } catch (err) {
     rec = { repo: f.repo, path: f.path, stage: "crash", error: String(err?.message ?? err).slice(0, 200) };
   }
+  await closeEnketo().catch(() => {});
   await disposeZ3();
   // Write the result to a file synchronously: piping a large JSON line to stdout and then calling
   // process.exit() can truncate it.
@@ -455,7 +551,8 @@ const cands = ok.flatMap((r) => (r.candidates ?? []).map((c) => ({ ...c, repo: r
 const scorecard = {
   scannedAt: new Date().toISOString(),
   manifestBuiltAt: manifest.builtAt,
-  engines: [RXEVAL_LABEL, ODK_LABEL],
+  engines: [RXEVAL_LABEL, ODK_LABEL, ENKETO_LABEL],
+  selectMultipleCones: process.argv.includes("--exclude-select-multiple") ? "excluded (Wave 1 behaviour)" : "modeled (per-option Booleans)",
   totals: {
     repos: new Set(files.map((f) => f.repo)).size,
     files: files.length,
@@ -467,7 +564,29 @@ const scorecard = {
     excluded: cands.filter((c) => c.stage === "excluded").length,
     inheritedFromUnreachableGroup: cands.filter((c) => c.stage === "inherited").length,
     soundUnreachableRoots: cands.filter((c) => c.stage === "sound-unreachable").length,
-    confirmedBothEngines: cands.filter((c) => c.engines?.status?.startsWith("CONFIRMED_BOTH_ENGINES")).length,
+    soundUnreachableMultiRule: cands.filter((c) => c.stage === "sound-unreachable" && c.musShape?.multiRule).length,
+    soundUnreachableCatch22: cands.filter((c) => c.stage === "sound-unreachable" && c.musShape?.catch22).length,
+    soundUnreachableWithSelectMultipleInCone: cands.filter((c) => c.stage === "sound-unreachable" && c.selectMultipleInCone?.length).length,
+    formsWithSelectMultiple: ok.filter((r) => r.selectMultipleQuestions > 0).length,
+    confirmedRealEngines: cands.filter((c) => c.engines?.status?.startsWith("CONFIRMED_REAL_ENGINES")).length,
+    confirmedRealEnginesMultiRule: cands.filter((c) => c.engines?.status?.startsWith("CONFIRMED_REAL_ENGINES") && c.musShape?.multiRule).length,
+    confirmedRealEnginesCatch22: cands.filter((c) => c.engines?.status?.startsWith("CONFIRMED_REAL_ENGINES") && c.musShape?.catch22).length,
+    wave2: (() => {
+      const w2 = new Set(manifest.repos.filter((r) => r.wave === 2).map((r) => r.repo));
+      const active = new Set(manifest.repos.filter((r) => r.activelyMaintained).map((r) => r.repo));
+      const inW2 = (x) => w2.has(x.repo);
+      const isActive = (x) => active.has(x.repo);
+      return {
+        repos: w2.size,
+        files: files.filter(inW2).length,
+        formsScanned: ok.filter(inW2).length,
+        questionsChecked: ok.filter(inW2).reduce((n, r) => n + (r.outcomes ?? 0), 0),
+        soundUnreachableRoots: cands.filter((c) => inW2(c) && c.stage === "sound-unreachable").length,
+        soundUnreachableCatch22: cands.filter((c) => inW2(c) && c.stage === "sound-unreachable" && c.musShape?.catch22).length,
+        activeRepos: active.size,
+        activeSoundUnreachableCatch22: cands.filter((c) => isActive(c) && c.stage === "sound-unreachable" && c.musShape?.catch22).length,
+      };
+    })(),
     typoCandidates: ok.reduce((n, r) => n + (r.typos?.length ?? 0), 0),
   },
   results,

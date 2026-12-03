@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@branchwitness/adapter-cryptlock": "workspace:*",
+    "@branchwitness/adapter-xform": "workspace:*",
     "@branchwitness/cli": "workspace:*",
     "@branchwitness/core": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.12.1",

@@ -3,6 +3,7 @@
  *  - milkway/rxeval 0.1.2 WASM (Node build, vendored), via @branchwitness/cli
  *  - @getodk/xforms-engine 1.1.1 (the engine behind ODK Web Forms). It needs a DOM; a jsdom shim is
  *    installed on first use into benchmarks/wild-corpus/.engine-deps (gitignored, not in the lockfile).
+ *  - Enketo is the third engine, in enketo-engine.mjs (it needs a real browser).
  *
  * Both engines receive answers one at a time in form (bind) order, as an interviewer would enter them.
  */
@@ -11,7 +12,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseXFormXml } from "../../packages/adapter-xform/dist/index.js";
+import { parseXFormXml, xformWitnessAnswers } from "../../packages/adapter-xform/dist/index.js";
 import { loadRxEvalNode } from "../../packages/branchwitness-cli/dist/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,7 +40,8 @@ async function odkEngine() {
 
 /** Bind metadata used to order answers and find the target. */
 export function formIndex(xml) {
-  const binds = parseXFormXml(xml).binds;
+  const summary = parseXFormXml(xml);
+  const binds = summary.binds;
   const pathOf = new Map();
   const orderOf = new Map();
   binds.forEach((b, i) => {
@@ -48,14 +50,51 @@ export function formIndex(xml) {
       orderOf.set(b.shortName, i);
     }
   });
-  return { pathOf, orderOf };
+  return { pathOf, orderOf, summary };
 }
 
-function orderedAnswers(index, inputs) {
-  return Object.entries(inputs)
+/**
+ * Witness -> answers in form order. select_multiple option Booleans (`q#opt: true`) become one
+ * space-separated value; options that have no real choice value are dropped here and reported by
+ * `unresolvedAnswers`.
+ */
+export function orderedAnswers(index, inputs) {
+  return Object.entries(xformWitnessAnswers(inputs, index.summary).answers)
     .filter(([k, v]) => index.pathOf.has(k) && v !== "" && v !== -1 && v !== false)
     .sort(([a], [b]) => index.orderOf.get(a) - index.orderOf.get(b))
     .map(([k, v]) => ({ name: k, path: index.pathOf.get(k), value: String(v) }));
+}
+
+/** `inputs` with `field` set to `value` ("" = blank), dropping any `field#option` witness Booleans. */
+export function withAnswer(inputs, field, value) {
+  const out = Object.fromEntries(Object.entries(inputs).filter(([k]) => k !== field && !k.startsWith(`${field}#`)));
+  if (value !== "") out[field] = value;
+  return out;
+}
+
+/**
+ * Real answers to try for one field: blank plus each choice; for a select_multiple, every
+ * combination of up to 5 options (each single option plus all options together otherwise).
+ */
+export function answerValues(kind, choices) {
+  if (kind !== "select") return ["", ...choices];
+  if (choices.length <= 5) {
+    const out = [];
+    for (let m = 0; m < 1 << choices.length; m++) out.push(choices.filter((_, i) => m & (1 << i)).join(" "));
+    return out;
+  }
+  return ["", ...choices, choices.join(" ")];
+}
+
+export function unresolvedAnswers(index, inputs) {
+  return xformWitnessAnswers(inputs, index.summary).unresolved;
+}
+
+/** Enters one answer in @getodk/xforms-engine (select_multiple via selectValues). */
+function setOdk(n, value) {
+  if (n.nodeType === "select" && n.selectType === "select" && typeof n.selectValues === "function") n.selectValues(value.split(/\s+/).filter(Boolean));
+  else if (n.nodeType === "select" && typeof n.selectValue === "function") n.selectValue(value);
+  else if (typeof n.setValue === "function") n.setValue(n.valueType === "int" || n.valueType === "decimal" ? Number(value) : value);
 }
 
 /**
@@ -88,6 +127,7 @@ export function rxevalReplay(xml, inputs, target, index = formIndex(xml)) {
     targetVisible: Boolean(last[tp]),
     hidden: [...new Set([...skipped, ...answers.filter((a) => !last[a.path]).map((a) => a.name)])],
     failed,
+    unresolved: unresolvedAnswers(index, inputs),
   };
 }
 
@@ -115,8 +155,7 @@ export async function odkSession(xml) {
       for (const a of answers) {
         const n = nodes.get(a.path);
         if (!n || !n.currentState.relevant) continue;
-        if (n.nodeType === "select" && typeof n.selectValue === "function") n.selectValue(a.value);
-        else if (typeof n.setValue === "function") n.setValue(n.valueType === "int" || n.valueType === "decimal" ? Number(a.value) : a.value);
+        setOdk(n, a.value);
       }
       const t = nodes.get(index.pathOf.get(target));
       return {
@@ -124,6 +163,7 @@ export async function odkSession(xml) {
         targetVisible: Boolean(t?.currentState.relevant),
         hidden: answers.filter((a) => !nodes.get(a.path)?.currentState.relevant).map((a) => a.name),
         failed: 0,
+        unresolved: unresolvedAnswers(index, inputs),
       };
     },
   };

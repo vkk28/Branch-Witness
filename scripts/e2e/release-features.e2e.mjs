@@ -278,6 +278,26 @@ async function triageChecks(browser, baseUrl, screenshotDir) {
   };
   await page.screenshot({ path: path.join(screenshotDir, "triage-witness-candidate-patches.png"), fullPage: true });
 
+  // 4b. Download Patched .xlsx (For Owner Review): rxform recompile + 3-check gate + both engines first.
+  const [xlsxDownload] = await Promise.all([
+    page.waitForEvent("download", { timeout: 120000 }),
+    page.locator('[data-testid="download-patched-xlsx-btn"]').first().click(),
+  ]);
+  await page.waitForSelector('[data-testid="patched-xlsx-status"]', { timeout: 120000 });
+  const xlsxStatus = await page.getAttribute('[data-testid="patched-xlsx-status"]', "data-status");
+  const xlsxStatusText = await textOf(page, '[data-testid="patched-xlsx-status"]');
+  const xlsxPath = await xlsxDownload.path();
+  const xlsxBytes = xlsxPath ? fs.readFileSync(xlsxPath) : Buffer.alloc(0);
+  r.patchedXlsxDownload = {
+    filename: xlsxDownload.suggestedFilename(),
+    status: xlsxStatus,
+    isZip: xlsxBytes.subarray(0, 2).toString() === "PK",
+    bytes: xlsxBytes.length,
+    gatePassed: xlsxStatusText.includes("Check 1: UNSAT · Check 2: SAT · Check 3: UNSAT"),
+    bothEngines: xlsxStatusText.includes("@getodk/xforms-engine") && xlsxStatusText.includes("rxeval"),
+    singleCell: /only cell [A-Z]+\d+ of the survey sheet changed/.test(xlsxStatusText),
+  };
+
   // 5. Triage flowchart editor: candidates for the locked node, apply one, node becomes SAT.
   await page.click('[data-testid="tab-triage-map"]');
   await waitText(page, '[data-testid="flow-node-sharp_pain_faint"]', "UNSAT", 30000);
@@ -318,6 +338,12 @@ async function triageChecks(browser, baseUrl, screenshotDir) {
       r.singleFormRepairs.rejectedCheck3 &&
       r.singleFormRepairs.ownerReviewCopy &&
       r.singleFormRepairs.bothEnginesReplayed &&
+      r.patchedXlsxDownload.status === "ok" &&
+      r.patchedXlsxDownload.isZip &&
+      r.patchedXlsxDownload.gatePassed &&
+      r.patchedXlsxDownload.bothEngines &&
+      r.patchedXlsxDownload.singleCell &&
+      /_owner_review\.xlsx$/.test(r.patchedXlsxDownload.filename) &&
       r.flowchartRepairs.certified &&
       r.flowchartRepairs.rejectedCheck3 &&
       r.skeletonExplorer.ok &&

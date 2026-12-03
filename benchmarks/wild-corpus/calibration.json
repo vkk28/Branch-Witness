@@ -1,10 +1,12 @@
 {
-  "scannedAt": "2026-12-03T10:35:56.120Z",
+  "scannedAt": "2026-12-03T12:23:20.888Z",
   "manifestBuiltAt": "2026-12-03T01:04:22.817Z",
   "engines": [
     "milkway/rxeval 0.1.2 WASM",
-    "@getodk/xforms-engine 1.1.1"
+    "@getodk/xforms-engine 1.1.1",
+    "enketo-core 9.0.1 (enketo-transformer 4.2.0, headless Chrome)"
   ],
+  "selectMultipleCones": "modeled (per-option Booleans)",
   "totals": {
     "repos": 1,
     "files": 2,
@@ -16,7 +18,11 @@
     "excluded": 0,
     "inheritedFromUnreachableGroup": 0,
     "soundUnreachableRoots": 1,
-    "confirmedBothEngines": 1,
+    "soundUnreachableMultiRule": 1,
+    "soundUnreachableWithSelectMultipleInCone": 0,
+    "formsWithSelectMultiple": 2,
+    "confirmedRealEngines": 1,
+    "confirmedRealEnginesMultiRule": 1,
     "typoCandidates": 0
   },
   "results": [
@@ -29,7 +35,8 @@
       "productionUnreachable": [
         "Id10304_a"
       ],
-      "soundDroppedClauses": 275,
+      "selectMultipleQuestions": 6,
+      "soundDroppedClauses": 998,
       "candidates": [
         {
           "outcomeId": "Id10304_a",
@@ -57,10 +64,18 @@
               "sourceRef": "/data/consented/illhistory/pregnancy_women/Id10334"
             }
           ],
+          "musShape": {
+            "rules": 3,
+            "owners": 2,
+            "multiRule": true
+          },
+          "selectMultipleInCone": [],
           "stage": "sound-unreachable",
           "affectedQuestions": [],
           "engines": {
             "odkLoadError": null,
+            "enketoLoadError": null,
+            "enketoStubbedInstances": [],
             "nearMiss": [
               {
                 "relaxedClause": "rel_Id10304_a_c1",
@@ -72,8 +87,10 @@
                   "Id10305": "yes",
                   "age_group": "adult"
                 },
+                "unresolved": [],
                 "rxevalTargetVisible": false,
-                "odkTargetVisible": false
+                "odkTargetVisible": false,
+                "enketoTargetVisible": false
               },
               {
                 "relaxedClause": "rel_Id10304_a_c2",
@@ -84,8 +101,10 @@
                   "Id10334": "yes",
                   "age_group": "adult"
                 },
+                "unresolved": [],
                 "rxevalTargetVisible": false,
-                "odkTargetVisible": false
+                "odkTargetVisible": false,
+                "enketoTargetVisible": false
               },
               {
                 "relaxedClause": "rel_Id10334_c2",
@@ -98,8 +117,10 @@
                   "Id10334": "yes",
                   "age_group": "adult"
                 },
+                "unresolved": [],
                 "rxevalTargetVisible": false,
-                "odkTargetVisible": false
+                "odkTargetVisible": false,
+                "enketoTargetVisible": false
               }
             ],
             "positive": [
@@ -107,24 +128,30 @@
                 "relaxedClause": "rel_Id10304_a_c1",
                 "removedCondition": "selected( /data/consented/illhistory/pregnancy_women/Id10334 ,'yes')",
                 "witnessModel": "production",
+                "unresolved": [],
                 "rxevalTargetVisible": true,
                 "odkTargetVisible": true,
+                "enketoTargetVisible": true,
                 "hiddenAnswers": []
               },
               {
                 "relaxedClause": "rel_Id10304_a_c2",
                 "removedCondition": "selected( /data/consented/illhistory/pregnancy_women/Id10305 ,'yes')",
                 "witnessModel": "production",
+                "unresolved": [],
                 "rxevalTargetVisible": true,
                 "odkTargetVisible": true,
+                "enketoTargetVisible": true,
                 "hiddenAnswers": []
               },
               {
                 "relaxedClause": "rel_Id10334_c2",
                 "removedCondition": "not(selected( /data/consented/illhistory/pregnancy_women/Id10305 , 'yes'))",
                 "witnessModel": "production",
+                "unresolved": [],
                 "rxevalTargetVisible": true,
                 "odkTargetVisible": true,
+                "enketoTargetVisible": true,
                 "hiddenAnswers": []
               }
             ],
@@ -154,16 +181,22 @@
               "targetShown": 0,
               "engines": [
                 "milkway/rxeval 0.1.2 WASM",
-                "@getodk/xforms-engine 1.1.1"
+                "@getodk/xforms-engine 1.1.1",
+                "enketo-core 9.0.1 (enketo-transformer 4.2.0, headless Chrome)"
               ]
             },
-            "status": "CONFIRMED_BOTH_ENGINES"
+            "engines": [
+              "milkway/rxeval 0.1.2 WASM",
+              "@getodk/xforms-engine 1.1.1",
+              "enketo-core 9.0.1 (enketo-transformer 4.2.0, headless Chrome)"
+            ],
+            "status": "CONFIRMED_REAL_ENGINES"
           },
           "raw": null
         }
       ],
       "typos": [],
-      "ms": 95063
+      "ms": 168580
     },
     {
       "repo": "local/fixtures",
@@ -172,10 +205,11 @@
       "binds": 470,
       "outcomes": 470,
       "productionUnreachable": [],
-      "soundDroppedClauses": 275,
+      "selectMultipleQuestions": 6,
+      "soundDroppedClauses": 998,
       "candidates": [],
       "typos": [],
-      "ms": 3446
+      "ms": 3257
     }
   ]
 }

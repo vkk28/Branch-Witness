@@ -10,7 +10,7 @@
 - Core skeleton, both standalone web apps, CLI, MCP server, and Kiro Power: https://github.com/vkk28/Branch-Witness
 - Companion Kiro Crew app (`branchwitness-watch`): https://github.com/vkk28/branchwitness-watch
 
-[![CI](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml/badge.svg)](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml) GitHub Actions runs the build, the core boundary check, 106 tests in 12 files, and 9 CLI smoke checks on every push.
+[![CI](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml/badge.svg)](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml) GitHub Actions runs the build, the core boundary check, 124 tests in 15 files, and 9 CLI smoke checks on every push.
 
 ---
 
@@ -47,7 +47,7 @@ BranchWitness is a client-side formal verification skeleton (`@branchwitness/cor
 - **Real dual-engine family-interview replay:** Displays the actual 6-answer witness Z3 synthesized (`Id10013=yes`, `Id10019=undetermined`, `Id10304=yes`, `Id10313=yes`, `Id10314=no`, `age_group=adult`) and replays it live in both `@getodk/xforms-engine 1.1.1` and `milkway/rxeval 0.1.2 WASM` — confirming both engines show `Id10304_a` on `v1.1` and hide it on `v2.0`.
 - **Verifying WHO's published fix (`3eb71a0`):** Compares `v2.0` against WHO's byte-identical upstream workbook at commit `3eb71a0`. TriageWitness proves `Id10304_a` is reachable again and 468 of 470 questions are unchanged — and unexpectedly catches that WHO's commit also altered when `Id10304` (the pain question itself) is asked, flagging that side effect for human review. Comparing Kiro's surgical patch against WHO's fix shows they use the identical expression on `Id10304_a` and differ only on `Id10304`.
 - **Single-form unreachability scan (`Check one form` tab & `branchwitness scan`):** Any ODK or KoboToolbox form author can upload a single `.xlsx` or `.xml` form (no before/after pair required) and scan every question for dead branches (~3 s for all 470 WHO binds).
-- **Candidate patches for owner review:** For each unreachable question, every single-clause relaxation of its MUS is gate-checked against all 470 modeled outcomes and replayed in real engines before it is shown (details above).
+- **Candidate patches for owner review:** For each unreachable question, every single-clause relaxation of its MUS is gate-checked against all 470 modeled outcomes and replayed in real engines before it is shown (details above). For an `.xlsx` form, a certified candidate can be downloaded as a round-trip-verified patched workbook.
 - **Live Catch-22 mini-interview:** Two live `@getodk/xforms-engine` instances (v1.1 and v2.0) answer side by side as you click.
 - **XPath `NaN` semantics for numeric inputs:** An unanswered numeric question or a calculation over a blank operand is modeled as `NaN` (encoded as `-1`). Every relational comparison (`<`, `<=`, `>`, `>=`) against it is false, as in XPath 1.0. Without this, Z3 could treat a blank age as `0 < 12` and synthesize interviews that real engines reject.
 - **Markdown verification report export** for pull requests (file SHA-256, Z3 scope, MUS, engine replays, owner-review diff).
@@ -70,14 +70,29 @@ BranchWitness is a client-side formal verification skeleton (`@branchwitness/cor
 - The grid-room and XForm/flowchart compilers each exist exactly once, in `@branchwitness/adapter-cryptlock` and `@branchwitness/adapter-xform`. Both web apps, the CLI, and the MCP server import them, so the four surfaces cannot drift apart.
 - **CLI:** `branchwitness diff | scan | check | gate | repair | compile-spec`. It loads XForms, room JSON, triage flowcharts, escrow workflows and raw IR. `repair --write` saves the best certified repair, and that file passes `gate` independently.
 - **6-tool MCP server** (`@branchwitness/mcp`), all auto-approved in `.kiro/settings/mcp.json` and `power/mcp.json`: `compile_ears_or_bugfix_spec`, `discover_divergences`, `check_deadlocks_and_mus`, `replay_witness` (which now also replays room witnesses tile by tile in the real CryptEngine), `verify_repair_gate`, and the new `synthesize_verified_repairs`.
-- **Wild-corpus bug hunt ([`benchmarks/wild-corpus/`](https://github.com/vkk28/Branch-Witness/blob/main/benchmarks/wild-corpus/SUMMARY.md)):** BranchWitness scanned 533 public form files from 27 GitHub repositories, pinned by commit and SHA-256: verbal autopsy, CHT deployments in 8 countries, malaria, One Health and HIV programs.
-  - Coverage: 490 loaded and 32,909 questions were checked.
-  - Filtering: 3,128 raw "unreachable" results went through a sound re-check, intentional-retirement exclusions, both real engines (`milkway/rxeval` and `@getodk/xforms-engine`), and a manual read of the raw rows.
-  - Result: **4 previously unreported defects** that hide **16 questions** in total. One example: a pneumococcal vaccine review that checks the meningococcal dose codes. Another: a brucellosis section for pigs when `pig` is not a species option.
-  - Each defect has an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT). The Apache-2.0 licensed workbook defect (`DIGI-UW/key-pops-config` `c_imm.xlsx`, where `r_pneumococcal_1..4` check `'MN1'`–`'MN4'` instead of `'PCV1'`–`'PCV4'`) was verified cell-by-cell and reported upstream in **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**; the other three (on an unlicensed repo) remain local review drafts.
-  - 99.8% of the raw solver results were filtered out as model artifacts or intentional retirements; that rate is why nothing is reported straight from the solver.
-- **XLSForm PR bot (GitHub Actions):** `.github/workflows/xform-pr-verify.yml` runs on any PR that changes an `.xlsx`/`.xml` form. It posts or updates one PR comment with SHA-256s, the Z3 blind diff against the base branch, the MUS, rxeval replays on both versions, a single-form scan, and "For Owner Review" candidate patches. Live example replaying WHO v1.1 → v2.0: **[PR #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)** — flags `Id10304_a` as newly unreachable, shows the 3-rule conflict, offers the two certified one-condition patches, rejects relaxing `Id10334` for changing 18 other questions, and blocks the broken PR from merging. Locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
-- **Faster first paint:** `@getodk/xforms-engine` is lazy-loaded. TriageWitness's entry script dropped from 1,251 kB to about 336 kB, and the build fails if an entry chunk passes 500 kB.
+- **Wild-corpus bug hunt, two waves ([`benchmarks/wild-corpus/`](https://github.com/vkk28/Branch-Witness/blob/main/benchmarks/wild-corpus/SUMMARY.md)):**
+  - **Corpus:** 839 public form files from 47 GitHub repositories, pinned by commit and SHA-256. They cover verbal autopsy, CHT deployments, malaria, One Health, HIV, nutrition and humanitarian surveys. Wave 2 added 20 actively maintained repositories (pushed on or after 2025-09-01). 684 forms loaded and 41,034 questions were checked.
+  - **`select_multiple` modeled soundly.** Each option of a `<select>` is its own Boolean, and `count-selected()` is their sum. Wave 1 had to exclude every multi-select cone; Wave 2 checks them.
+  - **Three real engines:** `milkway/rxeval`, `@getodk/xforms-engine`, and Enketo (enketo-core 9.0.1 with CHT's own XPath functions, the runtime CHT and KoboToolbox use). Most CHT forms fail to load in `@getodk/xforms-engine`, so Enketo is what confirmed most new findings.
+  - **Result:** **17 confirmed findings hiding 41 questions**, each with an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT).
+    - **One multi-rule Catch-22, the WHO `Id10304_a` shape that a single-field linter cannot find.** In a CHT under-5 assessment, the rectal artesunate pre-referral notes require fever = yes and danger signs = yes, but the fever question is only asked when there are no danger signs. Z3 found a 4-rule conflict across 3 questions and groups. It was confirmed in 144 interviews per engine, and the patch was proven to leave the other 188 questions unchanged.
+    - **16 single-field choice-code mismatches.** One example: five "Refer IMMEDIATELY" asthma and hypertension notes in an actively maintained repo check codes their symptom lists do not have.
+  - **Filed:** the Apache-2.0 licensed finding (`DIGI-UW/key-pops-config` `c_imm.xlsx`, where `r_pneumococcal_1..4` check `'MN1'`–`'MN4'` instead of `'PCV1'`–`'PCV4'`) was verified cell-by-cell and reported upstream in **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**. The other findings are on unlicensed repositories and remain local review drafts.
+  - **Wave 2, reported as it came out:** the 20 new repositories produced 0 multi-rule candidates and 1 single-field defect. The one Catch-22 candidate in an actively maintained repo is listed as an unconfirmed lead, because no single-rule patch shows its note without inverting the note's meaning.
+  - 98.6% of the raw solver results were filtered out as model artifacts or intentional retirements; that rate is why nothing is reported straight from the solver.
+- **XLSForm PR bot (GitHub Actions):** `.github/workflows/xform-pr-verify.yml` runs on any PR that changes an `.xlsx`/`.xml` form. It posts or updates one PR comment with SHA-256s, the Z3 blind diff against the base branch, the MUS, rxeval replays on both versions, a single-form scan, and "For Owner Review" candidate patches. Live example replaying WHO v1.1 → v2.0: **[PR #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)**. It flags `Id10304_a` as newly unreachable, shows the 3-rule conflict, offers the two certified one-condition patches, rejects relaxing `Id10334` for changing 18 other questions, and blocks the broken PR from merging. Locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
+- **Reusable GitHub Action, mechanism ready.** The root `action.yml` (*BranchWitness XLSForm Verifier*) runs the same report from a prebuilt 568 KiB single-file bundle, reading the Z3, rxform and rxeval WASM assets from the action checkout, so another repository needs no install or build step.
+  - **Interface.** Inputs: `fail-on-regression`, `post-comment`, `max-forms`, `github-token`. Outputs: `forms-verified`, `regressions`, `report-path`.
+  - **Tested.** Our workflow now uses it as `uses: ./`. A test runs it from a bare checkout outside the monorepo against a separate consumer repository: 17 s for WHO v1.1 → v2.0 on a laptop.
+  - **Not yet done.** Tagging `v1` and a cross-repository PR on a `vkk28/WHO-VA` fork are the next step.
+- **Verified patched `.xlsx` download.** *Check one form* → *Download Patched .xlsx (For Owner Review)* in TriageWitness, and `branchwitness repair form.xlsx --write fixed.xlsx`, rewrite only the edited `relevant` cell of the survey sheet; every other part of the workbook is copied byte-for-byte. The file is offered only after four checks pass:
+  - the new bytes compile with rxform WASM;
+  - the compiled XForm differs only in that attribute;
+  - the 3-check gate passes against the original workbook;
+  - the qualifying interview replays in both browser engines.
+
+  The reviewer downloads exactly the artifact that was verified.
+- **Faster first paint:** `@getodk/xforms-engine` is lazy-loaded. TriageWitness's entry script dropped from 1,251 kB to about 370 kB, and the build fails if an entry chunk passes 500 kB.
 
 ## How We Built It (and How We Used Kiro)
 
@@ -106,4 +121,5 @@ BranchWitness is built around three non-overlapping Kiro surfaces:
 ## What's Next
 
 - Publish `@branchwitness/core` and `branchwitness-power` for community XLSForm and workflow verification.
-- Add repeat-group cardinality bounds for longitudinal ODK studies and expand single-form scanning across public humanitarian XLSForm libraries.
+- Tag the GitHub Action `v1` and run it cross-repository on a `vkk28/WHO-VA` fork.
+- Add repeat-group cardinality bounds for longitudinal ODK studies.

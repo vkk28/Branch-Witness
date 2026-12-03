@@ -41,7 +41,6 @@ const IMPURE_TEXT = [
   /\bpulldata\s*\(/,
   /\b(today|now|date|decimal-date-time|decimal-date|format-date|date-time)\s*\(/,
   /\b(sum|min|max|round|abs|pow|int|number|boolean|string|translate|normalize-space|uuid|once|random|cht:[\w-]+)\s*\(/,
-  /\bcount-selected\s*\(/,
   /\bselected-at\s*\(/,
   /\bif\s*\(/,
   /\s\*\s|\bdiv\b|\bmod\b|[^<>!=\s]\s*-\s+\d|\+/, // arithmetic
@@ -52,11 +51,24 @@ function stripStrings(text) {
   return text.replace(/'[^']*'|"[^"]*"/g, "''");
 }
 
-export function impurityReasons(text) {
+/**
+ * @param selects Map nodeset -> { kind: "select" | "select1" } (choiceValues(xml)). `selected()` is
+ *   exact only on a select control (token test on a select_multiple, equality on a select_one);
+ *   on a text or calculated value it is a token test the equality encoding does not model.
+ *   `count-selected()` is exact only on a select_multiple (sum of option Booleans).
+ */
+export function impurityReasons(text, selects = new Map()) {
   if (!text) return [];
   const t = stripStrings(text);
   const out = [];
   for (const re of IMPURE_TEXT) if (re.test(t)) out.push(re.source);
+  for (const m of t.matchAll(/\bselected\s*\(\s*([^,)\s]+)\s*,/g)) {
+    if (!selects.has(m[1])) out.push(`selected() on a non-select value (${m[1]})`);
+  }
+  for (const m of t.matchAll(/\bcount-selected\s*\(\s*([^)\s]+)\s*\)/g)) {
+    if (selects.get(m[1])?.kind !== "select") out.push(`count-selected() on a non-select_multiple value (${m[1]})`);
+  }
+  if (/\bcount-selected\s*\(/.test(t) && !/\bcount-selected\s*\(\s*[^)\s]+\s*\)/.test(t)) out.push("count-selected() with a computed argument");
   // string-length is exact only as a non-empty test.
   const sl = t.match(/string-length\s*\([^)]*\)\s*(=|!=|>=|>|<=|<)\s*(\d+)/g) ?? [];
   for (const m of sl) {
@@ -130,7 +142,7 @@ export function buildSoundIR(ir, binds, context) {
   const bindByNodeset = new Map(binds.map((b) => [b.nodeset, b]));
   const impureBind = new Map();
   for (const b of binds) {
-    const reasons = [...impurityReasons(b.relevant), ...(b.calculate ? ["calculate"] : [])];
+    const reasons = [...impurityReasons(b.relevant, context.selects), ...(b.calculate ? ["calculate"] : [])];
     if (reasons.length) impureBind.set(b.nodeset, reasons);
   }
   const vars = new Map(
@@ -144,6 +156,14 @@ export function buildSoundIR(ir, binds, context) {
   const kept = [];
   for (const c of ir.clauses) {
     let why = null;
+    // select_multiple encoding clauses (msel_*) state XForms semantics of the control itself
+    // (option <-> value, count-selected, forward fill, options absent from a static list); they do
+    // not depend on the question's own relevance text, so they are kept as exact.
+    if (c.id.startsWith("msel_")) {
+      if ([...extractExprVars(c.expr)].some((n) => !vars.has(n))) dropped.push({ id: c.id, why: "undeclared variable" });
+      else kept.push(c);
+      continue;
+    }
     if (c.id.startsWith("calc_") || c.id.startsWith("nan_")) why = "calculate";
     else if (c.sourceRef && impureBind.has(c.sourceRef)) why = `bind text: ${impureBind.get(c.sourceRef).join(", ")}`;
     else if (typeOf(c.expr, vars) !== "bool") why = "not a well-typed Boolean condition";
@@ -160,7 +180,20 @@ export function buildSoundIR(ir, binds, context) {
   };
 }
 
-/** Exclusion reasons for a candidate outcome (repeats, select_multiple, intentional retirement). */
+/** select_multiple questions in an outcome's cone (for reporting; no longer an exclusion). */
+export function selectMultipleInCone(soundIR, outcomeId, binds, context) {
+  const byShort = new Map();
+  for (const b of binds) if (!byShort.has(b.shortName)) byShort.set(b.shortName, b.nodeset);
+  const out = new Set();
+  for (const v of sliceDagForOutcome(soundIR, outcomeId).vars) {
+    const q = v.name.split("#")[0];
+    const vns = byShort.get(q);
+    if (vns && context.selectMultipleNodesets.has(vns)) out.add(q);
+  }
+  return [...out];
+}
+
+/** Exclusion reasons for a candidate outcome (repeats, intentional retirement). */
 export function exclusionReasons(soundIR, outcomeId, mus, binds, context) {
   const reasons = [];
   const outcome = soundIR.outcomes.find((o) => o.id === outcomeId);
@@ -170,8 +203,10 @@ export function exclusionReasons(soundIR, outcomeId, mus, binds, context) {
   const byShort = new Map();
   for (const b of binds) if (!byShort.has(b.shortName)) byShort.set(b.shortName, b.nodeset);
   for (const v of cone.vars) {
-    const vns = byShort.get(v.name);
-    if (vns && context.selectMultipleNodesets.has(vns)) reasons.push(`select_multiple in cone (${v.name})`);
+    const vns = byShort.get(v.name.split("#")[0]);
+    // select_multiple fields are modeled exactly now (per-option Booleans); with
+    // `context.excludeSelectMultiple` the old Wave 1 exclusion is reproduced for comparison.
+    if (context.excludeSelectMultiple && vns && context.selectMultipleNodesets.has(vns)) reasons.push(`select_multiple in cone (${v.name})`);
     if (vns && context.repeatNodesets.some((r) => vns.startsWith(r + "/"))) reasons.push(`repeat field in cone (${v.name})`);
   }
   for (const c of mus?.clauses ?? []) {

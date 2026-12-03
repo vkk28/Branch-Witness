@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-03T10:51:19.835Z",
+  "verifiedAt": "2026-12-03T13:40:07.110Z",
   "cryptLock": {
     "crossOriginIsolated": true,
     "room1DetectedDeadlock": true,
@@ -11,7 +11,7 @@
     "patchGhostAnimated": true,
     "room4BridgeVerified": true,
     "hasSisterLink": true,
-    "solveBadge": "298.4 ms local solve (post-load)",
+    "solveBadge": "286.1 ms local solve (post-load)",
     "pageErrors": []
   },
   "triageWitness": {
@@ -28,7 +28,7 @@
     "whoUpstreamFixVerified": true,
     "singleFormScanVerified": true,
     "flowchartLiveRuleToggleVerified": true,
-    "solveBadge": "MUS 25.17 ms · Diff 471.96 ms (post-load)",
+    "solveBadge": "MUS 23.85 ms · Diff 468.38 ms (post-load)",
     "pageErrors": []
   },
   "passed": true,
@@ -85,7 +85,7 @@
       "passed": true
     },
     "triageWitness": {
-      "entryChunkKB": 336,
+      "entryChunkKB": 362.5,
       "entryUnderBudget": true,
       "zeroClickSections": {
         "finding": true,
@@ -118,6 +118,15 @@
         "rejectedCheck3": true,
         "ownerReviewCopy": true,
         "bothEnginesReplayed": true
+      },
+      "patchedXlsxDownload": {
+        "filename": "WHO_VA_2022_2_0_owner_review.xlsx",
+        "status": "ok",
+        "isZip": true,
+        "bytes": 759819,
+        "gatePassed": true,
+        "bothEngines": true,
+        "singleCell": true
       },
       "flowchartRepairs": {
         "statuses": [

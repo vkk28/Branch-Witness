@@ -34,13 +34,22 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
 - **3-Domain Skeleton Explorer** (header `@branchwitness/core · 3 domains` button in both apps): the host app's adapters plus the escrow reference adapter compile to the same `StateWorkflowIR` and verify live in the page's Z3 worker, including the escrow v2 arbitration soft-lock and a receipt-bypass repair caught by Check 3.
 - **Shareable rooms and reports.** CryptLock's *Share Room URL* encodes the room as `#room=...` (validated on load; proofs are recomputed by the recipient). TriageWitness exports a PR-ready Markdown report with file SHA-256s, Z3 scope, MUS clauses, engine replays, and the owner-review diff.
 - **One adapter copy everywhere.** `packages/adapter-cryptlock` and `packages/adapter-xform` are shared by both apps, the CLI and the MCP server. The CLI also loads escrow and triage-flowchart JSON and adds `branchwitness repair`; MCP `replay_witness` replays dungeon witnesses tile by tile in the real CryptEngine next to the IR guard checks, and the new sixth MCP tool `synthesize_verified_repairs` exposes repair synthesis to Kiro agents (spec: [`.kiro/specs/mus-guided-repair-synthesis/`](./.kiro/specs/mus-guided-repair-synthesis/)).
-- **Faster first paint.** `@getodk/xforms-engine` is lazy-loaded; TriageWitness's entry chunk went from 1,251 kB to about 340 kB, and a build plugin fails the build if an entry chunk exceeds 500 kB. CryptLock adds an optional Cyanotype Night blueprint theme (TriageWitness stays in the clinical light theme).
-- **Wild-corpus bug hunt ([`benchmarks/wild-corpus/`](./benchmarks/wild-corpus/SUMMARY.md)):** BranchWitness scanned 533 public form files from 27 GitHub repositories, pinned by commit and SHA-256: verbal autopsy, CHT deployments in 8 countries, malaria, One Health and HIV programs.
-  - Coverage: 490 loaded and 32,909 questions were checked.
-  - Filtering: 3,128 raw "unreachable" results went through a sound re-check, intentional-retirement exclusions, both real engines (`milkway/rxeval` and `@getodk/xforms-engine`), and a manual read of the raw rows.
-  - Result: **4 previously unreported defects** that hide **16 questions** in total. One example: a pneumococcal vaccine review that checks the meningococcal dose codes. Another: a brucellosis section for pigs when `pig` is not a species option.
-  - Each defect has an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT). The Apache-2.0 licensed workbook defect (`DIGI-UW/key-pops-config` `c_imm.xlsx`, where `r_pneumococcal_1..4` check `'MN1'`–`'MN4'` instead of `'PCV1'`–`'PCV4'`) was verified cell-by-cell and reported upstream in **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**; the other three (on an unlicensed repo) remain local review drafts.
-  - 99.8% of the raw solver results were filtered out as model artifacts or intentional retirements; that rate is why nothing is reported straight from the solver.
+- **Faster first paint.** `@getodk/xforms-engine` is lazy-loaded; TriageWitness's entry chunk went from 1,251 kB to about 370 kB, and a build plugin fails the build if an entry chunk exceeds 500 kB. CryptLock adds an optional Cyanotype Night blueprint theme (TriageWitness stays in the clinical light theme).
+- **Sound `select_multiple` modeling.** `<select>` (select_multiple) and `<select1>` (select_one) are now compiled differently:
+  - every option of a multi-select is its own Boolean, forced off while the question or an ancestor group is hidden;
+  - `selected(q,'opt')` is that option, and `false` for an option missing from a static list;
+  - `count-selected(q)` is the number of ticked options;
+  - Z3 witnesses are entered as space-separated answers in `@getodk/xforms-engine`, `milkway/rxeval` and Enketo.
+
+  The WHO VA results are unchanged: 470/470 binds, the 3-clause `Id10304_a` MUS, and 469/469 other outcomes in the owner-review gate.
+- **Wild-corpus bug hunt ([`benchmarks/wild-corpus/`](./benchmarks/wild-corpus/SUMMARY.md)), two waves:**
+  - **Corpus:** 839 public form files from 47 GitHub repositories, pinned by commit and SHA-256 (Wave 2 added 20 actively maintained repositories). 684 forms loaded and 41,034 questions were checked.
+  - **Filtering:** 3,745 raw "unreachable" results went through a sound re-check, intentional-retirement exclusions, three real engines and a manual read of the raw rows. The engines are `milkway/rxeval`, `@getodk/xforms-engine`, and Enketo (enketo-core 9.0.1 with CHT's own XPath functions, the runtime CHT and KoboToolbox use).
+  - **Result:** **17 confirmed findings hiding 41 questions.** Each has an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT).
+    - One is a **multi-rule Catch-22**. In a CHT under-5 assessment, the rectal artesunate pre-referral notes need fever = yes, but fever is only asked when the child has no danger signs. It was replayed in 144 interviews per engine, and the fix was checked against the other 188 questions.
+    - The other 16 are single-field choice-code mismatches. One example: five "Refer IMMEDIATELY" asthma and hypertension notes that check codes their symptom lists do not have.
+  - **Filed:** the Apache-2.0 licensed finding (`DIGI-UW/key-pops-config` `c_imm.xlsx`, where `r_pneumococcal_1..4` check `'MN1'`–`'MN4'` instead of `'PCV1'`–`'PCV4'`) was verified cell-by-cell and reported upstream in **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**. The others are on unlicensed repositories and remain local review drafts.
+  - **Wave 2's 20 new repositories:** they produced 0 multi-rule candidates and 1 single-field defect. The one Catch-22 candidate in an actively maintained repo is reported as an unconfirmed lead.
 - **XLSForm pull-request verification:** [`.github/workflows/xform-pr-verify.yml`](./.github/workflows/xform-pr-verify.yml) runs on every PR that changes an `.xlsx` or `.xml` form. For each changed form it posts or updates **one** PR comment with:
   - the base and head SHA-256s;
   - the Z3 blind diff against the base branch, with deletion-minimal MUS;
@@ -49,6 +58,25 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
   - "For Owner Review" candidate patches, each through the 3-check gate.
 
   It uses `pull_request` (never `pull_request_target`), so fork code never runs with write access; on fork PRs the report goes to the job summary instead. Live example replaying `WHO v1.1 → v2.0`: **[Pull Request #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)**. The same report is available locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
+- **Reusable GitHub Action (mechanism ready).** The root [`action.yml`](./action.yml) (*BranchWitness XLSForm Verifier*) runs the same verification from a prebuilt single-file bundle, [`action/bundle/branchwitness.mjs`](./action/bundle/) (568 KiB, built by `pnpm build`).
+  - **No install or build in the consumer repo.** The Z3 5.4.1, rxform and rxeval WASM assets are read from the action checkout (`${{ github.action_path }}`).
+  - **Interface.** Inputs: `fail-on-regression`, `post-comment`, `max-forms`, `github-token`. Outputs: `forms-verified`, `regressions`, `report-path`.
+  - **Tested.** This repo's own workflow dogfoods it with `uses: ./`. A test copies only the files a `uses:` checkout provides into a temp directory outside the monorepo, creates a separate consumer git repo, and runs the action's steps there. It verifies WHO v1.1 → v2.0 in 17 s on a laptop (36 s with the rest of the test suite running in parallel) and checks the outputs and exit codes.
+  - **Not yet done.** The `v1` tag and a cross-repository run (on a `vkk28/WHO-VA` fork) have not happened. Usage once tagged:
+
+    ```yaml
+    - uses: actions/checkout@v4
+      with: { fetch-depth: 0 }
+    - uses: vkk28/Branch-Witness@v1
+      with: { fail-on-regression: "true", post-comment: "true" }
+    ```
+- **Verified patched `.xlsx` download.** `branchwitness repair form.xlsx --write fixed.xlsx` and TriageWitness's *Check one form* → *Download Patched .xlsx (For Owner Review)* rewrite only the edited question's `relevant` cell in the survey worksheet. All other sheets, shared strings, styles, formulas and translations are copied byte-for-byte. Before anything is written or offered for download, four checks must pass:
+  - the new bytes compile with rxform;
+  - the compiled XForm differs from the original only in that one attribute;
+  - the 3-check gate passes against the original workbook;
+  - the Check 2 interview replays in the real engines.
+
+  On WHO v2.0, openpyxl and pyxform 4.5.0 independently show exactly one changed cell (`D386`).
 - **CI:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs install, WASM asset preparation, build, the boundary check, all tests, and CLI `scan` / `gate` / `repair` smoke checks on every push and pull request.
 
 | TriageWitness (WHO 2022 VA & Single-Form XLSForm Verifier) | CryptLock (Architectural Blueprint 2D Dungeon Studio) |
@@ -132,11 +160,12 @@ All figures below come directly from committed receipts in [`benchmarks/`](./ben
 
 - **Core boundary check:** `pnpm lint:boundaries` inspects 13 files and 37 imports in `packages/branchwitness-core` — 0 domain imports, 0 violations.
 - **XLSForm parity:** Patched `vendor/rxform` (`06a3d46f` + `Section.required` group-bind fix) matches `pyxform 4.5.0` on 470/470 binds (0 mismatches) across both `WHO_VA_2022_1_1.xlsx` and `WHO_VA_2022_2_0.xlsx` ([`benchmarks/rxform-pyxform-parity.json`](./benchmarks/rxform-pyxform-parity.json)).
-- **Test & PBT suite (`pnpm test` — 106/106 tests in 12 files, 510 `fast-check` runs):**
+- **Test & PBT suite (`pnpm test` — 124/124 tests in 15 files, 510 `fast-check` runs):**
   - `packages/branchwitness-core/tests/oracle.pbt.test.ts` (310 runs): 110 BMC vs exhaustive BFS, 110 DAG vs truth-table, 50 MUS deletion-minimality checks, 40 repair-gate checks.
   - `templates/custom-adapter/adapter.pbt.test.ts` (200 runs): escrow adapter vs independent BFS oracle.
   - `apps/crypt-lock/tests/room2-bridge-repair-gate.pbt.test.ts`: Room 2 crumbling-bridge soft-lock & repair gate regressions.
   - Release features: core repair synthesis (`packages/branchwitness-core/tests/repair-synthesis.test.ts`), CryptLock repairs and share links (`packages/adapter-cryptlock/tests`), XForm / flowchart candidate patches (`packages/adapter-xform/tests`), CLI escrow + `repair` (`packages/branchwitness-cli/tests`), MCP tool 6 across all three domains and CryptEngine replay (`packages/branchwitness-mcp/tests`), and the Markdown report (`apps/triage-witness/tests`).
+  - `select_multiple` semantics with real rxeval replays (`packages/branchwitness-cli/tests/select-multiple.test.ts`), the surgical `.xlsx` patch and its round-trip checks on the WHO v2.0 workbook (`xlsx-patch.test.ts`), and the GitHub Action invoked from a bare checkout outside the monorepo (`action-external.test.ts`).
 - **Browser E2E (`pnpm verify:e2e`):** Headless Chrome confirms `crossOriginIsolated === true` on both apps, `z3-built.wasm.gz` is 8.53 MiB (8.94 MB, under Cloudflare Pages' 25 MiB limit), post-load WHO MUS takes ~23–25 ms (470-bind diff ~386–409 ms; single-form 470-bind scan ~3 s), live `ENGINE_SPLIT_DETECTED` reproduces between `@getodk/xforms-engine 1.1.1` and `rxeval 0.1.2 WASM`, and WHO commit `3eb71a0` verifies as `Id10304_a` fixed with 468/470 unchanged and `Id10304` flagged ([`benchmarks/playwright-e2e-report.json`](./benchmarks/playwright-e2e-report.json)).
 
 ---
@@ -163,6 +192,7 @@ node packages/branchwitness-cli/dist/cli.js scan fixtures/who-va/WHO_VA_2022_2_0
 node packages/branchwitness-cli/dist/cli.js diff fixtures/who-va/WHO_VA_2022_2_0.xlsx fixtures/who-va/WHO_VA_2022_2_0_fix_3eb71a0.xlsx
 node packages/branchwitness-cli/dist/cli.js repair apps/crypt-lock/src/presets/room1-softlock.json --write /tmp/room1-repaired.json
 node packages/branchwitness-cli/dist/cli.js repair fixtures/who-va/WHO_VA_2022_2_0.xml --target Id10304_a
+node packages/branchwitness-cli/dist/cli.js repair fixtures/who-va/WHO_VA_2022_2_0.xlsx --target Id10304_a --write /tmp/WHO_VA_2022_2_0_owner_review.xlsx
 node packages/branchwitness-cli/dist/cli.js check fixtures/escrow/escrow-v2-arbitration-deadlock.json
 pnpm test:cli-smoke   # the CI smoke checks
 ```

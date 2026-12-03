@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { ScalarValue } from "@branchwitness/core";
-import { parseXFormXml, type XFormEngineReplay } from "@branchwitness/adapter-xform";
+import { parseXFormXml, xformWitnessAnswers, type XFormEngineReplay } from "@branchwitness/adapter-xform";
 import { REPO_ROOT } from "./artifact-loader.js";
 
 export const RXEVAL_ENGINE_LABEL = "milkway/rxeval 0.1.2 WASM";
@@ -33,7 +33,8 @@ export function loadRxEvalNode(): RxEvalNodeModule {
 
 /**
  * Enters a witness one answer at a time in form order (forward-fill), then reads whether the
- * target and every answered question are relevant in rxeval.
+ * target and every answered question are relevant in rxeval. select_multiple answers are entered
+ * as space-separated option values.
  */
 export async function replayWitnessInRxEvalNode(
   xml: string,
@@ -41,7 +42,10 @@ export async function replayWitnessInRxEvalNode(
   targetShortName: string
 ): Promise<XFormEngineReplay[]> {
   const rx = loadRxEvalNode();
-  const binds = parseXFormXml(xml).binds;
+  const summary = parseXFormXml(xml);
+  const binds = summary.binds;
+  // select_multiple option Booleans -> one space-separated answer per question.
+  const { answers: entered, unresolved } = xformWitnessAnswers(inputs, summary);
   const pathOf = new Map<string, string>();
   const orderOf = new Map<string, number>();
   binds.forEach((b, i) => {
@@ -52,8 +56,8 @@ export async function replayWitnessInRxEvalNode(
   });
   const targetPath = pathOf.get(targetShortName);
   if (!targetPath) throw new Error(`Target ${targetShortName} not found in form`);
-  const skipped = Object.keys(inputs).filter((k) => !pathOf.has(k));
-  const answers = Object.entries(inputs)
+  const skipped = [...Object.keys(entered).filter((k) => !pathOf.has(k)), ...unresolved];
+  const answers = Object.entries(entered)
     .filter(([k, v]) => pathOf.has(k) && v !== "" && v !== -1)
     .sort(([a], [b]) => (orderOf.get(a) ?? 0) - (orderOf.get(b) ?? 0))
     .map(([k, v]) => ({ name: k, path: pathOf.get(k)!, value: String(v) }));

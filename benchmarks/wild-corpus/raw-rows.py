@@ -2,6 +2,7 @@
 """Dump the raw XLSForm rows behind a finding, for manual inspection.
 
 Usage: raw-rows.py <form.xlsx> <name1,name2,...> [list_name1,list_name2,...]
+A name "#<row>" selects that survey row (for cht-conf's generated_note_name_<row> notes).
 Prints JSON: survey rows (row number, type, name, relevance, label) for the given names and the
 groups that contain them, plus choices rows for the given list names.
 """
@@ -52,7 +53,8 @@ def main():
             stack.append({"row": rn, "type": t, "name": n, "relevance": get("relevance"), "label": get("label")})
         elif t.startswith("end") and stack:
             stack.pop()
-        if n in names:
+        # "#84" selects survey row 84 (cht-conf names an unnamed note row "generated_note_name_84").
+        if n in names or f"#{rn}" in names:
             out["survey"].append(
                 {"row": rn, "type": t, "name": n, "relevance": get("relevance"), "calculation": get("calculation"),
                  "label": get("label"), "groups": [g["name"] for g in stack if g["name"] != n]}

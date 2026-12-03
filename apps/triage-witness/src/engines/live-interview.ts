@@ -4,7 +4,7 @@
  * Used by Section 02 so reviewers can toggle answers and watch questions appear or lock out.
  */
 import { parseXFormXml } from "../adapter/xlsform-compiler";
-import { formatOdkValue, indexOdkNodes, loadOdkEngine, type AnyOdkNode } from "./dual-engine-runner";
+import { formatOdkValue, indexOdkNodes, loadOdkEngine, setOdkAnswer, type AnyOdkNode } from "./dual-engine-runner";
 
 export interface LiveQuestion {
   name: string;
@@ -59,6 +59,7 @@ function itemsetChoices(xml: string): Record<string, string[]> {
 function indexBinds(xml: string): Map<string, BindInfo> {
   const summary = parseXFormXml(xml);
   const fromItemsets = itemsetChoices(xml);
+  for (const [ns, sel] of Object.entries(summary.selects)) if (!fromItemsets[ns] && sel.choices.length) fromItemsets[ns] = sel.choices;
   const out = new Map<string, BindInfo>();
   summary.binds.forEach((b, order) => {
     if (out.has(b.shortName)) return;
@@ -95,11 +96,7 @@ export async function createLiveInterview(xml: string): Promise<LiveInterviewSes
     answer(name, value) {
       const node = nodeOf(name);
       if (!node || !node.currentState.relevant || binds.get(name)?.calculate) return false;
-      if (node.nodeType === "select" && typeof node.selectValue === "function") {
-        node.selectValue(value === "" ? null : value);
-      } else if (typeof node.setValue === "function") {
-        node.setValue(node.valueType === "int" || node.valueType === "decimal" ? (value === "" ? null : Number(value)) : value);
-      }
+      setOdkAnswer(node, value);
       return true;
     },
     read(names) {

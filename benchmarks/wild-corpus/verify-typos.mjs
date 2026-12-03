@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Verifies choice-code typo candidates from scorecard.json in BOTH real engines and against the raw
- * XLSForm rows. A candidate is CONFIRMED only when all of these hold:
+ * Verifies choice-code typo candidates from scorecard.json in real engines and against the raw
+ * XLSForm rows: milkway/rxeval plus @getodk/xforms-engine and/or Enketo (enketo-engine.mjs; every
+ * engine that loads the form must agree). A candidate is CONFIRMED only when all of these hold:
  *   1. raw .xlsx: the relevance in the survey sheet uses the code, the field is select_one /
  *      select_multiple from a static list (no choice_filter, no or_other), and the choices sheet
  *      has no row with that code in that list;
@@ -19,7 +20,8 @@ import { checkDagReachabilityAndMus, disposeZ3 } from "../../packages/branchwitn
 import { compileXFormXmlToIR, parseXFormXml, rewriteBindRelevant } from "../../packages/adapter-xform/dist/index.js";
 import { convertXlsxToXmlViaRxform } from "../../packages/branchwitness-cli/dist/index.js";
 import { cacheFile } from "./build-manifest.mjs";
-import { odkSession, rxevalReplay, formIndex } from "./engines.mjs";
+import { answerValues, odkSession, rxevalReplay, formIndex, withAnswer } from "./engines.mjs";
+import { closeEnketo, enketoSession } from "./enketo-engine.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
@@ -72,6 +74,11 @@ for (const r of scorecard.results) {
 }
 
 const odkCache = new Map();
+const enkCache = new Map();
+const enk = async (key, xml) => {
+  if (!enkCache.has(key)) enkCache.set(key, await enketoSession(xml).catch((err) => ({ error: String(err.message ?? err) })));
+  return enkCache.get(key);
+};
 const results = [];
 for (const { r, t, questions, affected } of groups.values()) {
   if (affected.size === 0) continue; // a dead branch with no question impact: lower value, not verified here
@@ -83,12 +90,14 @@ for (const { r, t, questions, affected } of groups.values()) {
     // 1. Raw XLSForm rows.
     const fieldShort = t.fieldNodeset.split("/").pop();
     const qShorts = [...questions].map((q) => q.split("/").pop());
-    const raw0 = rawRows(f, [fieldShort, ...qShorts], []);
+    // cht-conf compiles an unnamed note on survey row N as generated_note_name_N.
+    const rowSel = (q) => (/^generated_note_name_(\d+)$/.test(q) ? `#${q.match(/\d+$/)[0]}` : q);
+    const raw0 = rawRows(f, [fieldShort, ...qShorts.map(rowSel)], []);
     const fieldRow = raw0?.survey?.find((s) => s.name === fieldShort);
     const listName = fieldRow?.type?.match(/^select_(?:one|multiple)\s+(\S+)/)?.[1];
-    const raw = listName ? rawRows(f, [fieldShort, ...qShorts], [listName]) : raw0;
+    const raw = listName ? rawRows(f, [fieldShort, ...qShorts.map(rowSel)], [listName]) : raw0;
     const listCodes = (raw?.choices ?? []).filter((c) => c.list_name === listName).map((c) => c.name);
-    const relRows = (raw?.survey ?? []).filter((s) => qShorts.includes(s.name));
+    const relRows = (raw?.survey ?? []).filter((s) => qShorts.some((q) => q === s.name || rowSel(q) === `#${s.row}`));
     rec.raw = { fieldRow, listName, listCodes, relevanceRows: relRows.map((s) => ({ row: s.row, name: s.name, relevance: s.relevance })), choiceRows: raw?.choices ?? [] };
     rec.checks.raw =
       f.format !== "xlsx"
@@ -105,6 +114,8 @@ for (const { r, t, questions, affected } of groups.values()) {
       odkCache.set(f.sha256, odk);
     }
     rec.checks.odkLoad = odk.error ? `fail: ${odk.error.split("\n")[0].slice(0, 120)}` : "pass";
+    const enkOrig = await enk(f.sha256, xml);
+    rec.checks.enketoLoad = enkOrig.error ? `fail: ${enkOrig.error.slice(0, 120)}` : "pass";
     for (const qn of [...questions].slice(0, 3)) {
       const bind = binds.find((b) => b.nodeset === qn);
       const target = bind?.shortName;
@@ -124,24 +135,35 @@ for (const { r, t, questions, affected } of groups.values()) {
       const pOdk = odk.error ? null : await odkSession(patchedXml);
       const posRx = rxevalReplay(patchedXml, w, target, formIndex(patchedXml));
       const posOd = pOdk && !pOdk.error ? pOdk.replay(w, target) : null;
+      const pEnk = enkOrig.error ? null : await enketoSession(patchedXml).catch(() => null);
+      const posEn = pEnk && !pEnk.error ? await pEnk.replay(w, target) : null;
+      await pEnk?.close?.();
       const negatives = [];
-      for (const c of ["", ...t.choices]) {
-        const wi = { ...w };
-        if (c === "") delete wi[t.field];
-        else wi[t.field] = c;
-        negatives.push({ value: c, rxeval: rxevalReplay(xml, wi, target, formIndex(xml)).targetVisible, odk: odk.error ? null : odk.replay(wi, target).targetVisible });
+      const kind = parseXFormXml(xml).selects[t.fieldNodeset]?.kind;
+      for (const c of answerValues(kind, t.choices)) {
+        const wi = withAnswer(w, t.field, c);
+        negatives.push({
+          value: c,
+          rxeval: rxevalReplay(xml, wi, target, formIndex(xml)).targetVisible,
+          odk: odk.error ? null : odk.replay(wi, target).targetVisible,
+          enketo: enkOrig.error ? null : (await enkOrig.replay(wi, target)).targetVisible,
+        });
       }
       per.push({
         question: qn,
         witness: w,
         patchedRelevant: newRel,
         originalRelevant: bind.relevant,
-        positive: { rxeval: posRx.targetVisible, odk: posOd?.targetVisible ?? null },
+        positive: { rxeval: posRx.targetVisible, odk: posOd?.targetVisible ?? null, enketo: posEn?.targetVisible ?? null },
         negatives,
         status:
-          posRx.targetVisible && posOd?.targetVisible === true && negatives.every((n) => n.rxeval === false && n.odk === false)
+          posRx.targetVisible &&
+          (posOd || posEn) &&
+          (!posOd || posOd.targetVisible === true) &&
+          (!posEn || posEn.targetVisible === true) &&
+          negatives.every((n) => n.rxeval === false && n.odk !== true && n.enketo !== true)
             ? "confirmed"
-            : posRx.targetVisible && !posOd && negatives.every((n) => n.rxeval === false)
+            : posRx.targetVisible && !posOd && !posEn && negatives.every((n) => n.rxeval === false)
               ? "rxeval-only"
               : "not confirmed",
       });
@@ -152,11 +174,11 @@ for (const { r, t, questions, affected } of groups.values()) {
       rec.checks.raw === "fail"
         ? "REJECTED_RAW_ROWS"
         : confirmed > 0 && rec.checks.raw === "pass"
-          ? "CONFIRMED_BOTH_ENGINES_AND_RAW_ROWS"
+          ? "CONFIRMED_REAL_ENGINES_AND_RAW_ROWS"
           : confirmed > 0
-            ? "CONFIRMED_BOTH_ENGINES_COMPILED_XML_ONLY"
+            ? "CONFIRMED_REAL_ENGINES_COMPILED_XML_ONLY"
             : per.some((p) => p.status === "rxeval-only")
-              ? "RXEVAL_ONLY_ODK_DID_NOT_LOAD"
+              ? "RXEVAL_ONLY_NO_SECOND_ENGINE_LOADED"
               : "NOT_CONFIRMED";
   } catch (err) {
     rec.status = "ERROR";
@@ -165,6 +187,8 @@ for (const { r, t, questions, affected } of groups.values()) {
   results.push(rec);
   console.log(`${rec.status.padEnd(38)} ${r.repo} ${r.path.split("/").pop()} ${t.field} '${t.code}' (-> '${t.closest}') affects ${affected.size}`);
 }
+for (const s of enkCache.values()) await s.close?.();
+await closeEnketo();
 await disposeZ3();
 fs.writeFileSync(path.join(here, "typo-verification.json"), JSON.stringify({ verifiedAt: new Date().toISOString(), results }, null, 2) + "\n");
 const tally = results.reduce((m, r) => ((m[r.status] = (m[r.status] ?? 0) + 1), m), {});

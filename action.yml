@@ -1,0 +1,66 @@
+name: "BranchWitness XLSForm Verifier"
+description: >-
+  Verifies every XLSForm (.xlsx) or ODK XForm (.xml) a pull request adds or changes with Z3 (WebAssembly):
+  blind diff against the base version with deletion-minimal conflict cores, questions that can never be
+  asked, milkway/rxeval replays, and 3-check-gated candidate patches for the form owner. Posts one PR comment.
+author: "vkk28"
+branding:
+  icon: "check-square"
+  color: "green"
+
+inputs:
+  fail-on-regression:
+    description: 'Fail the step when the PR makes a question unreachable that was reachable before ("true" / "false").'
+    required: false
+    default: "true"
+  post-comment:
+    description: 'Create or update one PR comment with the report ("true" / "false"). The job summary always has it.'
+    required: false
+    default: "true"
+  max-forms:
+    description: "Maximum number of changed form files verified per run."
+    required: false
+    default: "10"
+  github-token:
+    description: "Token used to post the PR comment (needs pull-requests: write). Fork PRs get a read-only token; the comment is then skipped."
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  forms-verified:
+    description: "Number of changed form files that were verified."
+    value: ${{ steps.verify.outputs.forms-verified }}
+  regressions:
+    description: "Number of changed form files with a newly unreachable question."
+    value: ${{ steps.verify.outputs.regressions }}
+  report-path:
+    description: "Path of the Markdown report on the runner."
+    value: ${{ steps.verify.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    # The verifier is a prebuilt single-file bundle (action/bundle/branchwitness.mjs) plus WASM assets
+    # tracked in this repository (Z3 5.4.1, rxform, rxeval), all read from the action checkout.
+    # Nothing is installed or built. GitHub-hosted runners ship Node.js >= 20.
+    - name: Check Node.js
+      shell: bash
+      run: |
+        major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+        if [ "$major" -lt 20 ]; then
+          echo "::error::BranchWitness needs Node.js >= 20 on the runner (found ${major}). Add actions/setup-node before this step."
+          exit 1
+        fi
+    - name: Verify changed XLSForms
+      id: verify
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        REPORT_PATH: ${{ runner.temp }}/branchwitness-xform-report.md
+        FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        POST_COMMENT: ${{ inputs.post-comment }}
+        MAX_FORMS: ${{ inputs.max-forms }}
+      run: node "${{ github.action_path }}/action/bundle/branchwitness.mjs" pr-verify

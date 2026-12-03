@@ -19,6 +19,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@branchwitness/core": "workspace:*"
+    "@branchwitness/core": "workspace:*",
+    "fflate": "0.8.2"
   }
 }

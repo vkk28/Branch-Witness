@@ -7,3 +7,4 @@ export * from "./xlsform-compiler.js";
 export * from "./xform-calculate.js";
 export * from "./triage-flowchart.js";
 export * from "./xform-repair.js";
+export * from "./xlsx-patch.js";

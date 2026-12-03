@@ -14,7 +14,7 @@ import {
   type EngineStepSnapshot,
   type EngineTrace,
 } from "@branchwitness/core/browser";
-import { parseXFormXml } from "../adapter/xlsform-compiler";
+import { parseXFormXml, xformWitnessAnswers } from "../adapter/xlsform-compiler";
 
 interface RxFormWasmModule {
   default: (url?: string) => Promise<unknown>;
@@ -155,8 +155,31 @@ export interface AnyOdkNode {
     value?: unknown;
     children?: readonly AnyOdkNode[] | null;
   };
+  selectType?: "select" | "select1";
   selectValue?: (val: string | null) => unknown;
+  selectValues?: (vals: readonly string[]) => unknown;
   setValue?: (val: unknown) => unknown;
+}
+
+/**
+ * Enters one answer in @getodk/xforms-engine. A `<select>` (select_multiple) answer is a
+ * space-separated list of option values, entered with `selectValues`; a `<select1>` uses
+ * `selectValue`; numeric inputs get a number.
+ */
+export function setOdkAnswer(node: AnyOdkNode, value: string): void {
+  if (node.nodeType === "select") {
+    if (node.selectType === "select" && typeof node.selectValues === "function") {
+      node.selectValues(value.split(/\s+/).filter(Boolean));
+      return;
+    }
+    if (typeof node.selectValue === "function") {
+      node.selectValue(value === "" ? null : value);
+      return;
+    }
+  }
+  if (typeof node.setValue === "function") {
+    node.setValue(node.valueType === "int" || node.valueType === "decimal" ? (value === "" ? null : Number(value)) : value);
+  }
 }
 
 export function indexOdkNodes(root: AnyOdkNode, map: Map<string, AnyOdkNode> = new Map()): Map<string, AnyOdkNode> {
@@ -197,15 +220,7 @@ async function replayInOdkEngine(xml: string, steps: BacktrackStepSpec[]): Promi
     for (const [ref, rawVal] of Object.entries(step.sets)) {
       const node = nodeMap.get(ref);
       if (!node) continue;
-      if (node.nodeType === "select" && typeof node.selectValue === "function") {
-        node.selectValue(rawVal);
-      } else if (typeof node.setValue === "function") {
-        if (node.valueType === "int" || node.valueType === "decimal") {
-          node.setValue(Number(rawVal));
-        } else {
-          node.setValue(rawVal);
-        }
-      }
+      setOdkAnswer(node, rawVal);
     }
 
     const values: Record<string, string> = {};
@@ -293,7 +308,8 @@ export async function replayWitnessInEngines(
   inputs: Record<string, string | number | boolean>,
   targetShortName: string
 ): Promise<WitnessEngineReplay[]> {
-  const binds = parseXFormXml(xml).binds;
+  const summary = parseXFormXml(xml);
+  const binds = summary.binds;
   const pathOf = new Map<string, string>();
   const orderOf = new Map<string, number>();
   binds.forEach((b, i) => {
@@ -305,8 +321,10 @@ export async function replayWitnessInEngines(
   const targetPath = pathOf.get(targetShortName);
   if (!targetPath) throw new Error(`Target ${targetShortName} not found in form`);
 
-  const skipped = Object.keys(inputs).filter((k) => !pathOf.has(k));
-  const answers = Object.entries(inputs)
+  // select_multiple option Booleans -> one space-separated answer per question.
+  const { answers: entered, unresolved } = xformWitnessAnswers(inputs, summary);
+  const skipped = [...Object.keys(entered).filter((k) => !pathOf.has(k)), ...unresolved];
+  const answers = Object.entries(entered)
     .filter(([k, v]) => pathOf.has(k) && v !== "" && v !== -1)
     .sort(([a], [b]) => (orderOf.get(a) ?? 0) - (orderOf.get(b) ?? 0))
     .map(([k, v]) => ({ name: k, path: pathOf.get(k)!, value: String(v) }));
@@ -322,10 +340,7 @@ export async function replayWitnessInEngines(
     for (const a of answers) {
       const node = nodeMap.get(a.path);
       if (!node) continue;
-      if (node.nodeType === "select" && typeof node.selectValue === "function") node.selectValue(a.value);
-      else if (typeof node.setValue === "function") {
-        node.setValue(node.valueType === "int" || node.valueType === "decimal" ? Number(a.value) : a.value);
-      }
+      setOdkAnswer(node, a.value);
     }
     return {
       engineLabel: "@getodk/xforms-engine 1.1.1",

@@ -40,3 +40,4 @@ benchmarks/wild-corpus/.cache/
 benchmarks/wild-corpus/.engine-deps/
 benchmarks/wild-corpus/scorecard.json
 benchmarks/wild-corpus/typo-verification.json
+benchmarks/wild-corpus/multirule-verification.json

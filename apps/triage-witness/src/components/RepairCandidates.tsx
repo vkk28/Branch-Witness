@@ -2,10 +2,23 @@
  * Renders MUS-guided candidate patches for one unreachable question. Each candidate has been run
  * through the 3-check repair gate and, when it passes, replayed in a real engine. Candidates are
  * previews for the form owner; nothing is applied unless the reviewer chooses to.
+ *
+ * For a scanned .xlsx workbook, a certified single-edit candidate can be downloaded as a patched
+ * workbook. The download is produced only after the patched bytes are compiled back with rxform,
+ * re-checked by the 3-check gate against the original workbook and replayed in both engines.
  */
 import React from "react";
 import type { RepairSynthesisResult, ScalarValue, VerifiedRepairCandidate } from "@branchwitness/core/browser";
-import type { XFormArtifact, XFormEngineReplay } from "@branchwitness/adapter-xform";
+import { xformWitnessAnswers, type XFormArtifact, type XFormEngineReplay, type XlsxPatchCheck } from "@branchwitness/adapter-xform";
+
+/** Round-trip verification of one candidate's patched .xlsx (see buildVerifiedPatchedXlsx). */
+export interface XlsxDownloadState {
+  status: "running" | "ok" | "failed";
+  checks: XlsxPatchCheck[];
+  cell?: string;
+  fileName?: string;
+  error?: string;
+}
 
 const STATUS_TEXT: Record<VerifiedRepairCandidate["status"], string> = {
   CERTIFIED: "VERIFIED CANDIDATE PATCH (FOR OWNER REVIEW)",
@@ -21,6 +34,10 @@ interface Props<T> {
   target: string;
   onApply?: (candidate: VerifiedRepairCandidate<T>) => void;
   applyLabel?: string;
+  /** Present when the scanned form is an .xlsx workbook. */
+  onDownloadXlsx?: (candidate: VerifiedRepairCandidate<XFormArtifact>) => void;
+  /** Round-trip verification state per candidate id. */
+  xlsxDownloads?: Record<string, XlsxDownloadState>;
 }
 
 function isXForm(a: unknown): a is XFormArtifact {
@@ -29,7 +46,8 @@ function isXForm(a: unknown): a is XFormArtifact {
 
 const Witness: React.FC<{ inputs: Record<string, ScalarValue>; labels: Record<string, string> }> = ({ inputs, labels }) => (
   <dl className="qa qa-compact">
-    {Object.entries(inputs).map(([k, v]) => (
+    {/* select_multiple option Booleans are shown as one space-separated answer per question */}
+    {Object.entries(xformWitnessAnswers(inputs).answers).map(([k, v]) => (
       <div key={k}>
         <dt>
           {labels[k] ?? <code>{k}</code>} {labels[k] && <code>{k}</code>}
@@ -40,7 +58,15 @@ const Witness: React.FC<{ inputs: Record<string, ScalarValue>; labels: Record<st
   </dl>
 );
 
-export function RepairCandidates<T>({ result, labels, target, onApply, applyLabel = "Apply for review" }: Props<T>) {
+export function RepairCandidates<T>({
+  result,
+  labels,
+  target,
+  onApply,
+  applyLabel = "Apply for review",
+  onDownloadXlsx,
+  xlsxDownloads = {},
+}: Props<T>) {
   if (!result.defectFound) {
     return (
       <p className="note" data-testid="repair-results">
@@ -69,7 +95,39 @@ export function RepairCandidates<T>({ result, labels, target, onApply, applyLabe
                     {applyLabel}
                   </button>
                 )}
+                {onDownloadXlsx && c.status === "CERTIFIED" && c.depth === 1 && patch && (
+                  <button
+                    className="btn"
+                    disabled={xlsxDownloads[c.id]?.status === "running"}
+                    onClick={() => onDownloadXlsx(c as unknown as VerifiedRepairCandidate<XFormArtifact>)}
+                    data-testid="download-patched-xlsx-btn"
+                  >
+                    {xlsxDownloads[c.id]?.status === "running" ? "Verifying the patched workbook…" : "Download Patched .xlsx (For Owner Review)"}
+                  </button>
+                )}
               </div>
+              {xlsxDownloads[c.id] && xlsxDownloads[c.id].status !== "running" && (
+                <div className="cell-detail" data-testid="patched-xlsx-status" data-status={xlsxDownloads[c.id].status}>
+                  {xlsxDownloads[c.id].status === "ok" ? (
+                    <>
+                      Verified workbook downloaded as <code>{xlsxDownloads[c.id].fileName}</code>: only cell{" "}
+                      <code>{xlsxDownloads[c.id].cell}</code> of the survey sheet changed.
+                    </>
+                  ) : (
+                    <>Not offered for download: the patched workbook did not pass every check.{xlsxDownloads[c.id].error ? ` ${xlsxDownloads[c.id].error}` : ""}</>
+                  )}
+                  <ul className="replay-list">
+                    {xlsxDownloads[c.id].checks.map((k) => (
+                      <li key={k.name}>
+                        <span className={`result ${k.passed ? "is-pos" : "is-neg"}`}>{k.passed ? "Pass" : "Fail"}</span>
+                        <span className="note">
+                          {k.name} · {k.detail}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="cell-title">{c.label}</div>
               {patch && (
                 <pre className="diff" aria-label="Candidate relevance change">

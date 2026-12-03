@@ -26,7 +26,11 @@ import {
 import { EscrowAdapter, type EscrowWorkflow } from "@branchwitness/custom-adapter";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = path.resolve(__dirname, "../../..");
+/**
+ * Root that holds the vendored WASM assets (vendor/rxform-wasm, vendor/rxeval-wasm). The prebuilt
+ * single-file bundle used by the GitHub Action sets BRANCHWITNESS_ROOT to the action checkout.
+ */
+export const REPO_ROOT = process.env.BRANCHWITNESS_ROOT ?? path.resolve(__dirname, "../../..");
 
 export type LoadedArtifactKind = "ir" | "dungeon" | "xform" | "flowchart" | "escrow";
 
@@ -52,6 +56,13 @@ function loadRxFormNode(): RxFormNodeModule | null {
   const require = createRequire(import.meta.url);
   cachedRxFormNode = require(wasmNodePath) as RxFormNodeModule;
   return cachedRxFormNode;
+}
+
+/** rxform on in-memory workbook bytes (Node WASM build). */
+export function convertXlsxBytesViaRxform(bytes: Uint8Array, fallbackName: string): string {
+  const rxformWasm = loadRxFormNode();
+  if (!rxformWasm) throw new Error("rxform Node WASM build not found (vendor/rxform-wasm/pkg-node)");
+  return rxformWasm.convert_xlsform_bytes(bytes, fallbackName);
 }
 
 export function convertXlsxToXmlViaRxform(xlsxPath: string): string {
