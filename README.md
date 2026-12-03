@@ -48,7 +48,7 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
   - a single-form scan;
   - "For Owner Review" candidate patches, each through the 3-check gate.
 
-  It uses `pull_request` (never `pull_request_target`), so fork code never runs with write access; on fork PRs the report goes to the job summary instead. The same report is available locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
+  It uses `pull_request` (never `pull_request_target`), so fork code never runs with write access; on fork PRs the report goes to the job summary instead. Live example replaying `WHO v1.1 → v2.0`: **[Pull Request #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)**. The same report is available locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
 - **CI:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs install, WASM asset preparation, build, the boundary check, all tests, and CLI `scan` / `gate` / `repair` smoke checks on every push and pull request.
 
 | TriageWitness (WHO 2022 VA & Single-Form XLSForm Verifier) | CryptLock (Architectural Blueprint 2D Dungeon Studio) |
