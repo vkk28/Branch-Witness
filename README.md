@@ -58,11 +58,10 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
   - "For Owner Review" candidate patches, each through the 3-check gate.
 
   It uses `pull_request` (never `pull_request_target`), so fork code never runs with write access; on fork PRs the report goes to the job summary instead. Live example replaying `WHO v1.1 → v2.0`: **[Pull Request #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)**. The same report is available locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
-- **Reusable GitHub Action (mechanism ready).** The root [`action.yml`](./action.yml) (*BranchWitness XLSForm Verifier*) runs the same verification from a prebuilt single-file bundle, [`action/bundle/branchwitness.mjs`](./action/bundle/) (568 KiB, built by `pnpm build`).
+- **Reusable GitHub Action (`uses: vkk28/Branch-Witness@v1`).** The root [`action.yml`](./action.yml) (*BranchWitness XLSForm Verifier*) runs the same verification from a prebuilt single-file bundle, [`action/bundle/branchwitness.mjs`](./action/bundle/) (568 KiB, built by `pnpm build`).
   - **No install or build in the consumer repo.** The Z3 5.4.1, rxform and rxeval WASM assets are read from the action checkout (`${{ github.action_path }}`).
   - **Interface.** Inputs: `fail-on-regression`, `post-comment`, `max-forms`, `github-token`. Outputs: `forms-verified`, `regressions`, `report-path`.
-  - **Tested.** This repo's own workflow dogfoods it with `uses: ./`. A test copies only the files a `uses:` checkout provides into a temp directory outside the monorepo, creates a separate consumer git repo, and runs the action's steps there. It verifies WHO v1.1 → v2.0 in 17 s on a laptop (36 s with the rest of the test suite running in parallel) and checks the outputs and exit codes.
-  - **Not yet done.** The `v1` tag and a cross-repository run (on a `vkk28/WHO-VA` fork) have not happened. Usage once tagged:
+  - **Tested locally & cross-repository.** This repo's own workflow dogfoods it with `uses: ./`, and an automated test runs it from a bare checkout outside the monorepo (17 s on a laptop). To verify cross-repository execution on GitHub's hosted runners, we also ran `uses: vkk28/Branch-Witness@v1` on a fork of `SwissTPH/WHO-VA` replaying `aeba54d` (`v1.1`) → `00fa5ad` (`v2.0`): **[vkk28/WHO-VA#1 (`github-actions[bot]` comment, 27 s end-to-end)](https://github.com/vkk28/WHO-VA/pull/1#issuecomment-7381308120)** *(mechanism demonstration on our fork, not external third-party adoption)*. Usage:
 
     ```yaml
     - uses: actions/checkout@v4

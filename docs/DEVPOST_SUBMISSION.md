@@ -81,10 +81,9 @@ BranchWitness is a client-side formal verification skeleton (`@branchwitness/cor
   - **Wave 2, reported as it came out:** the 20 new repositories produced 0 multi-rule candidates and 1 single-field defect. The one Catch-22 candidate in an actively maintained repo is listed as an unconfirmed lead, because no single-rule patch shows its note without inverting the note's meaning.
   - 98.6% of the raw solver results were filtered out as model artifacts or intentional retirements; that rate is why nothing is reported straight from the solver.
 - **XLSForm PR bot (GitHub Actions):** `.github/workflows/xform-pr-verify.yml` runs on any PR that changes an `.xlsx`/`.xml` form. It posts or updates one PR comment with SHA-256s, the Z3 blind diff against the base branch, the MUS, rxeval replays on both versions, a single-form scan, and "For Owner Review" candidate patches. Live example replaying WHO v1.1 → v2.0: **[PR #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)**. It flags `Id10304_a` as newly unreachable, shows the 3-rule conflict, offers the two certified one-condition patches, rejects relaxing `Id10334` for changing 18 other questions, and blocks the broken PR from merging. Locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
-- **Reusable GitHub Action, mechanism ready.** The root `action.yml` (*BranchWitness XLSForm Verifier*) runs the same report from a prebuilt 568 KiB single-file bundle, reading the Z3, rxform and rxeval WASM assets from the action checkout, so another repository needs no install or build step.
+- **Reusable GitHub Action (`uses: vkk28/Branch-Witness@v1`).** The root `action.yml` (*BranchWitness XLSForm Verifier*) runs the same report from a prebuilt 568 KiB single-file bundle, reading the Z3, rxform and rxeval WASM assets from the action checkout, so another repository needs no install or build step.
   - **Interface.** Inputs: `fail-on-regression`, `post-comment`, `max-forms`, `github-token`. Outputs: `forms-verified`, `regressions`, `report-path`.
-  - **Tested.** Our workflow now uses it as `uses: ./`. A test runs it from a bare checkout outside the monorepo against a separate consumer repository: 17 s for WHO v1.1 → v2.0 on a laptop.
-  - **Not yet done.** Tagging `v1` and a cross-repository PR on a `vkk28/WHO-VA` fork are the next step.
+  - **Tested locally & cross-repository.** Our workflow dogfoods it as `uses: ./`, an integration test runs it from a bare checkout outside the monorepo (17 s on a laptop), and we verified `uses: vkk28/Branch-Witness@v1` cross-repository on a fork of `SwissTPH/WHO-VA` replaying `aeba54d` (`v1.1`) → `00fa5ad` (`v2.0`): **[vkk28/WHO-VA#1 (`github-actions[bot]` comment, 27 s end-to-end)](https://github.com/vkk28/WHO-VA/pull/1#issuecomment-7381308120)** *(mechanism proof on our own fork)*.
 - **Verified patched `.xlsx` download.** *Check one form* → *Download Patched .xlsx (For Owner Review)* in TriageWitness, and `branchwitness repair form.xlsx --write fixed.xlsx`, rewrite only the edited `relevant` cell of the survey sheet; every other part of the workbook is copied byte-for-byte. The file is offered only after four checks pass:
   - the new bytes compile with rxform WASM;
   - the compiled XForm differs only in that attribute;
@@ -121,5 +120,4 @@ BranchWitness is built around three non-overlapping Kiro surfaces:
 ## What's Next
 
 - Publish `@branchwitness/core` and `branchwitness-power` for community XLSForm and workflow verification.
-- Tag the GitHub Action `v1` and run it cross-repository on a `vkk28/WHO-VA` fork.
 - Add repeat-group cardinality bounds for longitudinal ODK studies.
