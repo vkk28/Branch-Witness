@@ -9,10 +9,18 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
 [![Z3 WASM](https://img.shields.io/badge/Z3%20SMT-5.4.1%20WebAssembly-blue.svg)](https://github.com/vkk28/Branch-Witness)
 [![Core Domain Imports](https://img.shields.io/badge/%40branchwitness%2Fcore-0%20domain%20imports-10b981.svg)](./scripts/check-core-boundaries.mjs)
 
-**Live Demos (100% Client-Side, No Login):**
+**Live Demos (100% Client-Side, Zero-Click Boot, No Login):**
 - **TriageWitness (WHO 2022 VA & Single-Form XLSForm Verifier):** https://branchwitness-triage-witness.vercel.app
 - **CryptLock (2D Dungeon Soft-Lock & Anti-Cheat Studio):** https://branchwitness-crypt-lock.vercel.app
 - **Companion Kiro Crew Watcher Repo:** https://github.com/vkk28/branchwitness-watch
+
+| At a Glance | Verified Evidence |
+|---|---|
+| **Domain-Free Skeleton** | `packages/branchwitness-core` (`0` domain imports across `13` files, AST-enforced) powering **3 domains**: Clinical Surveys (`DAG`), 2D Puzzle Dungeons (`BMC`), and Finance Escrow (`BMC`) |
+| **Wild XLSForm Study** | **`41,034` questions checked across `684` public forms** (`47` repos) in `rxeval` + `@getodk/xforms-engine` + Enketo → **`17` previously unreported defects (`41` hidden questions)**, including a 4-rule Rectal Artesunate Catch-22 & **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)** ([full summary](./benchmarks/wild-corpus/SUMMARY.md)) |
+| **Zero-Install GitHub Action** | `uses: vkk28/Branch-Witness@v1` (`568 KiB` prebuilt bundle, ~`27 s` on hosted runners) — live bot reports on **[Branch-Witness#1](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)** & cross-repo **[vkk28/WHO-VA#1](https://github.com/vkk28/WHO-VA/pull/1#issuecomment-7381308120)** |
+| **Test & Oracle Suite** | **`124/124` tests in `15` files** (`510` `fast-check` PBT oracle runs vs exhaustive BFS/truth-tables + `CryptEngine` state-simulation proofs + Playwright E2E) |
+| **3 Kiro Surfaces** | **Kiro CLI V3** (6-tool MCP + `Stop` anti-cheat self-correction loop [`07-self-correction-loop.log`](./benchmarks/kiro-transcripts/07-self-correction-loop.log)), **Kiro IDE 1.0** (specs, hooks & engine-split audit), **Kiro Crew** ([`branchwitness-watch`](https://github.com/vkk28/branchwitness-watch)) |
 
 ## Two Applications, One Proof Core
 
