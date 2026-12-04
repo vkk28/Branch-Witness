@@ -2,17 +2,30 @@
 
 Random testing cannot tell the difference between a rare path and an impossible one; a proof can.
 
-BranchWitness is a client-side formal verification skeleton built on Microsoft's Z3 5.4.1 SMT solver in WebAssembly. Every check runs locally in the browser or CLI with zero server cost. A single domain-free core (`@branchwitness/core`, zero domain imports, enforced by an AST lint check) powers two very different standalone web apps plus a 58-line starter adapter for building your own.
-
 [![CI](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml/badge.svg)](https://github.com/vkk28/Branch-Witness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Z3 WASM](https://img.shields.io/badge/Z3%20SMT-5.4.1%20WebAssembly-blue.svg)](https://github.com/vkk28/Branch-Witness)
 [![Core Domain Imports](https://img.shields.io/badge/%40branchwitness%2Fcore-0%20domain%20imports-10b981.svg)](./scripts/check-core-boundaries.mjs)
 
-**Live Demos (100% Client-Side, Zero-Click Boot, No Login):**
-- **TriageWitness (WHO 2022 VA & Single-Form XLSForm Verifier):** https://branchwitness-triage-witness.vercel.app
-- **CryptLock (2D Dungeon Soft-Lock & Anti-Cheat Studio):** https://branchwitness-crypt-lock.vercel.app
-- **Companion Kiro Crew Watcher Repo:** https://github.com/vkk28/branchwitness-watch
+## The problem
+
+Surveys, game levels and business workflows are all branching logic: *show this question only if...*, *open this door only after...*. When the rules contradict each other, a question can never be asked or a player can get stuck forever, and nothing crashes to tell you.
+
+This happened in the World Health Organization's 2022 Verbal Autopsy survey, which many countries use to record why someone died. In version 2.0, the follow-up question `Id10304_a` (*"Did she faint when she had the sharp abdominal pain?"*) could never be asked, whatever the family answered. The DigitVA team at AIIMS New Delhi found it by hand ([SwissTPH/WHO-VA#94](https://github.com/SwissTPH/WHO-VA/issues/94)). Random interviews reach that question only once in 220 tries, even in the working v1.1, so testing alone is a weak way to catch this.
+
+BranchWitness finds these defects with the Z3 5.4.1 SMT solver compiled to WebAssembly. Given two versions of a form, or one form, room or workflow on its own, it either proves a path exists and replays it in the real runtime engine, or proves within a stated scope that none exists. It also names the smallest set of rules that cause the conflict, and only certifies a repair that passes three solver checks (defect gone, a real path still works, nothing else changed). Everything runs locally in the browser or CLI, with no server.
+
+One small domain-free core (`@branchwitness/core`, 0 domain imports, enforced by an AST lint check) powers two very different web apps and a 58-line starter adapter for building your own.
+
+## Try it
+
+Both apps run in the browser with no login. The first visit downloads the 8.94 MB Z3 WebAssembly file once, and the apps show its progress; timings shown in the apps exclude that download.
+
+| App | Open it | What to look for |
+|---|---|---|
+| **TriageWitness**: skip-logic verifier for ODK / KoboToolbox XLSForms | https://branchwitness-triage-witness.vercel.app | The WHO v1.1 → v2.0 comparison runs on load and flags `Id10304_a` without being told where to look. Section 02 replays the same family interview in both versions in ODK's real form engine (*Load Z3 witness*). *Check one form* accepts your own `.xlsx` or `.xml`. |
+| **CryptLock**: 2D puzzle-room soft-lock studio | https://branchwitness-crypt-lock.vercel.app | Room 1 animates the soft-lock trap as soon as Z3 loads. Press *Synthesize Verified Repair*: the door-deleting cheat is rejected by Check 3, and a one-tile return arch is certified. Draw your own room in the *Live Tile Editor*. |
+| **Kiro Crew watcher** | https://github.com/vkk28/branchwitness-watch | Re-checks `SwissTPH/WHO-VA` on a schedule and confirmed WHO's fix (`Id10304_a` reachable again at `3eb71a0`). |
 
 | At a Glance | Verified Evidence |
 |---|---|
@@ -32,63 +45,32 @@ BranchWitness is a client-side formal verification skeleton built on Microsoft's
 2. **[CryptLock](./apps/crypt-lock)** — Playable 2D dungeon floorplan studio that proves whether puzzle rooms contain inescapable soft-locks, animates Z3's concrete trap trace (the Ghost Playtester), highlights the minimal 3-rune contradiction causing the trap, and runs a 3-Check Anti-Cheat Gate.
    - Uses an adversarial control fixture (`room1-naive-cheat.json`, which deletes the locked Exit Gate to eliminate the soft-lock) to demonstrate how Check 3 catches shortcuts that bypass required progression (`Altar Relic`), while approving a surgical repair (`room1-kiro-repaired.json`) that preserves every requirement within the checked horizon (`BMC K=6` in the browser, `K=10` in CLI receipts).
 
-### What's new in this release
-
-- **Live MUS-guided repair synthesis on any artifact.** `@branchwitness/core` now turns a defect's deletion-minimal MUS into candidate repairs (proposed by the adapter, or IR-level relaxations when it has none), runs each through the 3-check gate (UNSAT / SAT / UNSAT), and replays survivors concretely. Only candidates that pass all three checks and the replay are certified.
-  - **CryptLock:** *Synthesize Verified Repair* works on whatever room is loaded (presets, shared links, rooms drawn in the Live Tile Editor). It shows the rejected door-deleting candidate's bypass trace, then applies the most surgical certified edit (for Room 1, a return arch that keeps the one-way gate) and animates the Ghost Playtester walking it to Exit.
-  - **TriageWitness:** in *Check one form* and the *Triage flowchart editor*, each unreachable question gets single-clause MUS relaxations tested through the gate, with a qualifying interview replayed in both real engines, as candidate patches for owner review. For WHO v2.0 `Id10304_a`, removing either of its own two guards passes the gate, and removing `Id10334`'s guard is rejected on Check 3 because it would change 18 other questions. A gate-passing candidate is only certified if Z3's interview also replays in both real engines (`@getodk/xforms-engine` and `milkway/rxeval`); otherwise it is reported as `REJECTED_REPLAY` instead of certified.
-- **Zero-click cold boot.** CryptLock animates the Ghost Playtester into the Room 1 soft-lock as soon as Z3 WASM loads; audio stays off until the first click or key press. TriageWitness runs the blind diff, both engine replays and the owner-review gate automatically for the bundled WHO pair.
-- **Try the Catch-22 live.** Section 02 of TriageWitness has a side-by-side mini-interview on v1.1 and v2.0, each a live `@getodk/xforms-engine` instance, with *Load Z3 witness* and *Set up the conflict* presets.
-- **3-Domain Skeleton Explorer** (header `@branchwitness/core · 3 domains` button in both apps): the host app's adapters plus the escrow reference adapter compile to the same `StateWorkflowIR` and verify live in the page's Z3 worker, including the escrow v2 arbitration soft-lock and a receipt-bypass repair caught by Check 3.
-- **Shareable rooms and reports.** CryptLock's *Share Room URL* encodes the room as `#room=...` (validated on load; proofs are recomputed by the recipient). TriageWitness exports a PR-ready Markdown report with file SHA-256s, Z3 scope, MUS clauses, engine replays, and the owner-review diff.
-- **One adapter copy everywhere.** `packages/adapter-cryptlock` and `packages/adapter-xform` are shared by both apps, the CLI and the MCP server. The CLI also loads escrow and triage-flowchart JSON and adds `branchwitness repair`; MCP `replay_witness` replays dungeon witnesses tile by tile in the real CryptEngine next to the IR guard checks, and the new sixth MCP tool `synthesize_verified_repairs` exposes repair synthesis to Kiro agents (spec: [`.kiro/specs/mus-guided-repair-synthesis/`](./.kiro/specs/mus-guided-repair-synthesis/)).
-- **Faster first paint.** `@getodk/xforms-engine` is lazy-loaded; TriageWitness's entry chunk went from 1,251 kB to about 370 kB, and a build plugin fails the build if an entry chunk exceeds 500 kB. CryptLock adds an optional Cyanotype Night blueprint theme (TriageWitness stays in the clinical light theme).
-- **Sound `select_multiple` modeling.** `<select>` (select_multiple) and `<select1>` (select_one) are now compiled differently:
-  - every option of a multi-select is its own Boolean, forced off while the question or an ancestor group is hidden;
-  - `selected(q,'opt')` is that option, and `false` for an option missing from a static list;
-  - `count-selected(q)` is the number of ticked options;
-  - Z3 witnesses are entered as space-separated answers in `@getodk/xforms-engine`, `milkway/rxeval` and Enketo.
-
-  The WHO VA results are unchanged: 470/470 binds, the 3-clause `Id10304_a` MUS, and 469/469 other outcomes in the owner-review gate.
-- **Wild-corpus bug hunt ([`benchmarks/wild-corpus/`](./benchmarks/wild-corpus/SUMMARY.md)), two waves:**
-  - **Corpus:** 839 public form files from 47 GitHub repositories, pinned by commit and SHA-256 (Wave 2 added 20 actively maintained repositories). 684 forms loaded and 41,034 questions were checked.
-  - **Filtering:** 3,745 raw "unreachable" results went through a sound re-check, intentional-retirement exclusions, three real engines and a manual read of the raw rows. The engines are `milkway/rxeval`, `@getodk/xforms-engine`, and Enketo (enketo-core 9.0.1 with CHT's own XPath functions, the runtime CHT and KoboToolbox use).
-  - **Result:** **17 confirmed findings hiding 41 questions.** Each has an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT).
-    - One is a **multi-rule Catch-22**. In a CHT under-5 assessment, the rectal artesunate pre-referral notes need fever = yes, but fever is only asked when the child has no danger signs. It was replayed in 144 interviews per engine, and the fix was checked against the other 188 questions.
-    - The other 16 are single-field choice-code mismatches. One example: five "Refer IMMEDIATELY" asthma and hypertension notes that check codes their symptom lists do not have.
-  - **Filed:** the Apache-2.0 licensed finding (`DIGI-UW/key-pops-config` `c_imm.xlsx`, where `r_pneumococcal_1..4` check `'MN1'`–`'MN4'` instead of `'PCV1'`–`'PCV4'`) was verified cell-by-cell and reported upstream in **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**. The others are on unlicensed repositories and remain local review drafts.
-  - **Wave 2's 20 new repositories:** they produced 0 multi-rule candidates and 1 single-field defect. The one Catch-22 candidate in an actively maintained repo is reported as an unconfirmed lead.
-- **XLSForm pull-request verification:** [`.github/workflows/xform-pr-verify.yml`](./.github/workflows/xform-pr-verify.yml) runs on every PR that changes an `.xlsx` or `.xml` form. For each changed form it posts or updates **one** PR comment with:
-  - the base and head SHA-256s;
-  - the Z3 blind diff against the base branch, with deletion-minimal MUS;
-  - an rxeval replay of every divergence witness on both versions;
-  - a single-form scan;
-  - "For Owner Review" candidate patches, each through the 3-check gate.
-
-  It uses `pull_request` (never `pull_request_target`), so fork code never runs with write access; on fork PRs the report goes to the job summary instead. Live example replaying `WHO v1.1 → v2.0`: **[Pull Request #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)**. The same report is available locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
-- **Reusable GitHub Action (`uses: vkk28/Branch-Witness@v1`).** The root [`action.yml`](./action.yml) (*BranchWitness XLSForm Verifier*) runs the same verification from a prebuilt single-file bundle, [`action/bundle/branchwitness.mjs`](./action/bundle/) (568 KiB, built by `pnpm build`).
-  - **No install or build in the consumer repo.** The Z3 5.4.1, rxform and rxeval WASM assets are read from the action checkout (`${{ github.action_path }}`).
-  - **Interface.** Inputs: `fail-on-regression`, `post-comment`, `max-forms`, `github-token`. Outputs: `forms-verified`, `regressions`, `report-path`.
-  - **Tested locally & cross-repository.** This repo's own workflow dogfoods it with `uses: ./`, and an automated test runs it from a bare checkout outside the monorepo (17 s on a laptop). To verify cross-repository execution on GitHub's hosted runners, we also ran `uses: vkk28/Branch-Witness@v1` on a fork of `SwissTPH/WHO-VA` replaying `aeba54d` (`v1.1`) → `00fa5ad` (`v2.0`): **[vkk28/WHO-VA#1 (`github-actions[bot]` comment, 27 s end-to-end)](https://github.com/vkk28/WHO-VA/pull/1#issuecomment-7381308120)** *(mechanism demonstration on our fork, not external third-party adoption)*. Usage:
-
-    ```yaml
-    - uses: actions/checkout@v4
-      with: { fetch-depth: 0 }
-    - uses: vkk28/Branch-Witness@v1
-      with: { fail-on-regression: "true", post-comment: "true" }
-    ```
-- **Verified patched `.xlsx` download.** `branchwitness repair form.xlsx --write fixed.xlsx` and TriageWitness's *Check one form* → *Download Patched .xlsx (For Owner Review)* rewrite only the edited question's `relevant` cell in the survey worksheet. All other sheets, shared strings, styles, formulas and translations are copied byte-for-byte. Before anything is written or offered for download, four checks must pass:
-  - the new bytes compile with rxform;
-  - the compiled XForm differs from the original only in that one attribute;
-  - the 3-check gate passes against the original workbook;
-  - the Check 2 interview replays in the real engines.
-
-  On WHO v2.0, openpyxl and pyxform 4.5.0 independently show exactly one changed cell (`D386`).
-- **CI:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs install, WASM asset preparation, build, the boundary check, all tests, and CLI `scan` / `gate` / `repair` smoke checks on every push and pull request.
-
 | TriageWitness (WHO 2022 VA & Single-Form XLSForm Verifier) | CryptLock (Architectural Blueprint 2D Dungeon Studio) |
 | :---: | :---: |
 | ![TriageWitness WHO 2022 VA Verifier](./benchmarks/screenshots/triage-witness-who-va.png) | ![CryptLock Room 1 Soft-Lock & 3-Rune MUS](./benchmarks/screenshots/crypt-lock-room1-softlock.png) |
+
+---
+
+## How Kiro Was Used (IDE, CLI V3, and Crew)
+
+Our strategy was to let formal proofs keep the AI honest. An agent can propose any fix it likes, but the work only counts once the same 3-check Z3 gate the apps use accepts it. If the gate rejects it, the hook sends the agent the reason, and the agent tries again.
+
+Everything below is committed in this repository:
+
+| Kiro feature | In this repo | What it enforces |
+|---|---|---|
+| Specs | [`.kiro/specs/`](./.kiro/specs/) (6 specs: core and adapters, Room 1 soft-lock, Room 2 bridge fix, custom adapter, WHO `Id10304_a`, MUS-guided repair synthesis) | Requirements → design → tasks for each feature |
+| Steering | [`.kiro/steering/`](./.kiro/steering/) (`core-isolation`, `honesty-guardrails`, `wasm-worker`, `release-audit`) | No domain code in the core; every proof claim carries its scope and a typed verdict |
+| Hooks | [`.kiro/hooks/`](./.kiro/hooks/) | On save: core boundary check. Before a tool runs: protects specs, hooks and baselines (`exit 2`). On stop: the 3-check repair gate rejects any repair that fails |
+| MCP server | `@branchwitness/mcp` (6 tools, wired in [`.kiro/settings/mcp.json`](./.kiro/settings/mcp.json)) | Gives agents the solver: deadlock and MUS check, blind diff, witness replay, repair gate, repair synthesis, spec compiler |
+| Custom agents | [`.kiro/agents/`](./.kiro/agents/) (`flow-patcher`, `invariant-author`, `release-reviewer`) | Write-restricted repair agent; read-only invariant author; pre-release auditor |
+| Skills and Power | [`.kiro/skills/`](./.kiro/skills/) (`/exorcise-deadlock`, `/author-adapter`), [`power/plugin.json`](./power/plugin.json) | Repeatable repair and adapter-authoring workflows, bundled with the MCP server as a Kiro Power |
+
+Each Kiro surface plays a distinct engineering role:
+
+- **Kiro CLI V3 (`kiro-cli`):** Generated the initial feature and bugfix specs under `.kiro/specs/`, authored the 310-run `fast-check` oracle suite, and runs `PreToolUse` (`exit 2` protecting specs/hooks/baselines) and `Stop` hooks wired to `branchwitness gate` so repairs that fail Check 3 are rejected automatically. Also connects to our 6-tool `@branchwitness/mcp` server (tool 6, `synthesize_verified_repairs`, exercised in a recorded `kiro-cli` session: [`06-mus-repair-synthesis.log`](./benchmarks/kiro-transcripts/06-mus-repair-synthesis.log)) and `power/plugin.json` Kiro Power ([transcripts](./benchmarks/kiro-transcripts/)). A second recorded session ([`07-self-correction-loop.log`](./benchmarks/kiro-transcripts/07-self-correction-loop.log)) runs the `flow-patcher` agent. It is told to apply the naive door-deleting repair, and the workspace `Stop` hook rejects it on Check 3. The agent then calls `synthesize_verified_repairs` on its own, writes the certified one-tile return arch, and re-verifies it (UNSAT / SAT / UNSAT). The log says that the naive first step was instructed.
+- **Kiro IDE:** Authored the `custom-adapter-reference` and `room2-bridge-lever-softlock-fix` specs (including shrunk PBT counterexamples in `tasks.meta.json`), conducted the pre-release audit ([`benchmarks/KIRO_IDE_REVIEW.md`](./benchmarks/KIRO_IDE_REVIEW.md)), and uncovered two real bugs when replaying Z3's witness in `rxeval` WASM (missing `<bind calculate>` equations and a bug in `minimizeDagInputs`).
+- **Kiro Crew (`kirocrew`):** Runs the companion watcher app ([`vkk28/branchwitness-watch`](https://github.com/vkk28/branchwitness-watch)), which monitors `SwissTPH/WHO-VA` and `vkk28/Branch-Witness` on a schedule. When upstream WHO moves, it downloads the workbook, diffs it against the previous verified commit, scans for dead questions, clears resolved alerts (`Id10304_a` shown as fixed upstream at `3eb71a0`), and reports active findings ([receipts](./benchmarks/kirocrew-receipts/), [Conductor audit](./benchmarks/KIROCREW_CONDUCTOR_AUDIT.md)).
 
 ---
 
@@ -151,16 +133,6 @@ export const MyAdapter: DomainAdapter<MyWorkflow, string, MyTrace> = {
 
 ---
 
-## How Kiro Was Used (IDE, CLI V3, and Crew)
-
-Each Kiro surface plays a distinct engineering role:
-
-- **Kiro CLI V3 (`kiro-cli`):** Generated the initial feature and bugfix specs under `.kiro/specs/`, authored the 310-run `fast-check` oracle suite, and runs `PreToolUse` (`exit 2` protecting specs/hooks/baselines) and `Stop` hooks wired to `branchwitness gate` so repairs that fail Check 3 are rejected automatically. Also connects to our 6-tool `@branchwitness/mcp` server (tool 6, `synthesize_verified_repairs`, exercised in a recorded `kiro-cli` session: [`06-mus-repair-synthesis.log`](./benchmarks/kiro-transcripts/06-mus-repair-synthesis.log)) and `power/plugin.json` Kiro Power ([transcripts](./benchmarks/kiro-transcripts/)). A second recorded session ([`07-self-correction-loop.log`](./benchmarks/kiro-transcripts/07-self-correction-loop.log)) runs the `flow-patcher` agent. It is told to apply the naive door-deleting repair, and the workspace `Stop` hook rejects it on Check 3. The agent then calls `synthesize_verified_repairs` on its own, writes the certified one-tile return arch, and re-verifies it (UNSAT / SAT / UNSAT). The log says that the naive first step was instructed.
-- **Kiro IDE:** Authored the `custom-adapter-reference` and `room2-bridge-lever-softlock-fix` specs (including shrunk PBT counterexamples in `tasks.meta.json`), conducted the pre-release audit ([`benchmarks/KIRO_IDE_REVIEW.md`](./benchmarks/KIRO_IDE_REVIEW.md)), and uncovered two real bugs when replaying Z3's witness in `rxeval` WASM (missing `<bind calculate>` equations and a bug in `minimizeDagInputs`).
-- **Kiro Crew (`kirocrew`):** Runs the companion watcher app ([`vkk28/branchwitness-watch`](https://github.com/vkk28/branchwitness-watch)), which monitors `SwissTPH/WHO-VA` and `vkk28/Branch-Witness` on a schedule. When upstream WHO moves, it downloads the workbook, diffs it against the previous verified commit, scans for dead questions, clears resolved alerts (`Id10304_a` shown as fixed upstream at `3eb71a0`), and reports active findings ([receipts](./benchmarks/kirocrew-receipts/), [Conductor audit](./benchmarks/KIROCREW_CONDUCTOR_AUDIT.md)).
-
----
-
 ## Verification & Numbers
 
 All figures below come directly from committed receipts in [`benchmarks/`](./benchmarks):
@@ -174,6 +146,67 @@ All figures below come directly from committed receipts in [`benchmarks/`](./ben
   - Release features: core repair synthesis (`packages/branchwitness-core/tests/repair-synthesis.test.ts`), CryptLock repairs and share links (`packages/adapter-cryptlock/tests`), XForm / flowchart candidate patches (`packages/adapter-xform/tests`), CLI escrow + `repair` (`packages/branchwitness-cli/tests`), MCP tool 6 across all three domains and CryptEngine replay (`packages/branchwitness-mcp/tests`), and the Markdown report (`apps/triage-witness/tests`).
   - `select_multiple` semantics with real rxeval replays (`packages/branchwitness-cli/tests/select-multiple.test.ts`), the surgical `.xlsx` patch and its round-trip checks on the WHO v2.0 workbook (`xlsx-patch.test.ts`), and the GitHub Action invoked from a bare checkout outside the monorepo (`action-external.test.ts`).
 - **Browser E2E (`pnpm verify:e2e`):** Headless Chrome confirms `crossOriginIsolated === true` on both apps, `z3-built.wasm.gz` is 8.53 MiB (8.94 MB, under Cloudflare Pages' 25 MiB limit), post-load WHO MUS takes ~23–25 ms (470-bind diff ~386–409 ms; single-form 470-bind scan ~3 s), live `ENGINE_SPLIT_DETECTED` reproduces between `@getodk/xforms-engine 1.1.1` and `rxeval 0.1.2 WASM`, and WHO commit `3eb71a0` verifies as `Id10304_a` fixed with 468/470 unchanged and `Id10304` flagged ([`benchmarks/playwright-e2e-report.json`](./benchmarks/playwright-e2e-report.json)).
+
+---
+
+## Feature Details
+
+<details>
+<summary>Everything in this release: repair synthesis, zero-click boot, <code>select_multiple</code> modeling, wild-corpus hunt, PR bot, GitHub Action, verified <code>.xlsx</code> patches, CI</summary>
+
+- **Live MUS-guided repair synthesis on any artifact.** `@branchwitness/core` now turns a defect's deletion-minimal MUS into candidate repairs (proposed by the adapter, or IR-level relaxations when it has none), runs each through the 3-check gate (UNSAT / SAT / UNSAT), and replays survivors concretely. Only candidates that pass all three checks and the replay are certified.
+  - **CryptLock:** *Synthesize Verified Repair* works on whatever room is loaded (presets, shared links, rooms drawn in the Live Tile Editor). It shows the rejected door-deleting candidate's bypass trace, then applies the most surgical certified edit (for Room 1, a return arch that keeps the one-way gate) and animates the Ghost Playtester walking it to Exit.
+  - **TriageWitness:** in *Check one form* and the *Triage flowchart editor*, each unreachable question gets single-clause MUS relaxations tested through the gate, with a qualifying interview replayed in both real engines, as candidate patches for owner review. For WHO v2.0 `Id10304_a`, removing either of its own two guards passes the gate, and removing `Id10334`'s guard is rejected on Check 3 because it would change 18 other questions. A gate-passing candidate is only certified if Z3's interview also replays in both real engines (`@getodk/xforms-engine` and `milkway/rxeval`); otherwise it is reported as `REJECTED_REPLAY` instead of certified.
+- **Zero-click cold boot.** CryptLock animates the Ghost Playtester into the Room 1 soft-lock as soon as Z3 WASM loads; audio stays off until the first click or key press. TriageWitness runs the blind diff, both engine replays and the owner-review gate automatically for the bundled WHO pair.
+- **Try the Catch-22 live.** Section 02 of TriageWitness has a side-by-side mini-interview on v1.1 and v2.0, each a live `@getodk/xforms-engine` instance, with *Load Z3 witness* and *Set up the conflict* presets.
+- **3-Domain Skeleton Explorer** (header `@branchwitness/core · 3 domains` button in both apps): the host app's adapters plus the escrow reference adapter compile to the same `StateWorkflowIR` and verify live in the page's Z3 worker, including the escrow v2 arbitration soft-lock and a receipt-bypass repair caught by Check 3.
+- **Shareable rooms and reports.** CryptLock's *Share Room URL* encodes the room as `#room=...` (validated on load; proofs are recomputed by the recipient). TriageWitness exports a PR-ready Markdown report with file SHA-256s, Z3 scope, MUS clauses, engine replays, and the owner-review diff.
+- **One adapter copy everywhere.** `packages/adapter-cryptlock` and `packages/adapter-xform` are shared by both apps, the CLI and the MCP server. The CLI also loads escrow and triage-flowchart JSON and adds `branchwitness repair`; MCP `replay_witness` replays dungeon witnesses tile by tile in the real CryptEngine next to the IR guard checks, and the new sixth MCP tool `synthesize_verified_repairs` exposes repair synthesis to Kiro agents (spec: [`.kiro/specs/mus-guided-repair-synthesis/`](./.kiro/specs/mus-guided-repair-synthesis/)).
+- **Faster first paint.** `@getodk/xforms-engine` is lazy-loaded; TriageWitness's entry chunk went from 1,251 kB to about 370 kB, and a build plugin fails the build if an entry chunk exceeds 500 kB. CryptLock adds an optional Cyanotype Night blueprint theme (TriageWitness stays in the clinical light theme).
+- **Sound `select_multiple` modeling.** `<select>` (select_multiple) and `<select1>` (select_one) are now compiled differently:
+  - every option of a multi-select is its own Boolean, forced off while the question or an ancestor group is hidden;
+  - `selected(q,'opt')` is that option, and `false` for an option missing from a static list;
+  - `count-selected(q)` is the number of ticked options;
+  - Z3 witnesses are entered as space-separated answers in `@getodk/xforms-engine`, `milkway/rxeval` and Enketo.
+
+  The WHO VA results are unchanged: 470/470 binds, the 3-clause `Id10304_a` MUS, and 469/469 other outcomes in the owner-review gate.
+- **Wild-corpus bug hunt ([`benchmarks/wild-corpus/`](./benchmarks/wild-corpus/SUMMARY.md)), two waves:**
+  - **Corpus:** 839 public form files from 47 GitHub repositories, pinned by commit and SHA-256 (Wave 2 added 20 actively maintained repositories). 684 forms loaded and 41,034 questions were checked.
+  - **Filtering:** 3,745 raw "unreachable" results went through a sound re-check, intentional-retirement exclusions, three real engines and a manual read of the raw rows. The engines are `milkway/rxeval`, `@getodk/xforms-engine`, and Enketo (enketo-core 9.0.1 with CHT's own XPath functions, the runtime CHT and KoboToolbox use).
+  - **Result:** **17 confirmed findings hiding 41 questions.** Each has an owner-review patch that passes the 3-check gate (UNSAT / SAT / UNSAT).
+    - One is a **multi-rule Catch-22**. In a CHT under-5 assessment, the rectal artesunate pre-referral notes need fever = yes, but fever is only asked when the child has no danger signs. It was replayed in 144 interviews per engine, and the fix was checked against the other 188 questions.
+    - The other 16 are single-field choice-code mismatches. One example: five "Refer IMMEDIATELY" asthma and hypertension notes that check codes their symptom lists do not have.
+  - **Filed:** the Apache-2.0 licensed finding (`DIGI-UW/key-pops-config` `c_imm.xlsx`, where `r_pneumococcal_1..4` check `'MN1'`–`'MN4'` instead of `'PCV1'`–`'PCV4'`) was verified cell-by-cell and reported upstream in **[DIGI-UW/key-pops-config#3](https://github.com/DIGI-UW/key-pops-config/issues/3)**. The others are on unlicensed repositories and remain local review drafts.
+  - **Wave 2's 20 new repositories:** they produced 0 multi-rule candidates and 1 single-field defect. The one Catch-22 candidate in an actively maintained repo is reported as an unconfirmed lead.
+- **XLSForm pull-request verification:** [`.github/workflows/xform-pr-verify.yml`](./.github/workflows/xform-pr-verify.yml) runs on every PR that changes an `.xlsx` or `.xml` form. For each changed form it posts or updates **one** PR comment with:
+  - the base and head SHA-256s;
+  - the Z3 blind diff against the base branch, with deletion-minimal MUS;
+  - an rxeval replay of every divergence witness on both versions;
+  - a single-form scan;
+  - "For Owner Review" candidate patches, each through the 3-check gate.
+
+  It uses `pull_request` (never `pull_request_target`), so fork code never runs with write access; on fork PRs the report goes to the job summary instead. Live example replaying `WHO v1.1 → v2.0`: **[Pull Request #1 (`github-actions[bot]` comment)](https://github.com/vkk28/Branch-Witness/pull/1#issuecomment-7376178704)**. The same report is available locally: `branchwitness pr-report --base old.xlsx --head new.xlsx`.
+- **Reusable GitHub Action (`uses: vkk28/Branch-Witness@v1`).** The root [`action.yml`](./action.yml) (*BranchWitness XLSForm Verifier*) runs the same verification from a prebuilt single-file bundle, [`action/bundle/branchwitness.mjs`](./action/bundle/) (568 KiB, built by `pnpm build`).
+  - **No install or build in the consumer repo.** The Z3 5.4.1, rxform and rxeval WASM assets are read from the action checkout (`${{ github.action_path }}`).
+  - **Interface.** Inputs: `fail-on-regression`, `post-comment`, `max-forms`, `github-token`. Outputs: `forms-verified`, `regressions`, `report-path`.
+  - **Tested locally & cross-repository.** This repo's own workflow dogfoods it with `uses: ./`, and an automated test runs it from a bare checkout outside the monorepo (17 s on a laptop). To verify cross-repository execution on GitHub's hosted runners, we also ran `uses: vkk28/Branch-Witness@v1` on a fork of `SwissTPH/WHO-VA` replaying `aeba54d` (`v1.1`) → `00fa5ad` (`v2.0`): **[vkk28/WHO-VA#1 (`github-actions[bot]` comment, 27 s end-to-end)](https://github.com/vkk28/WHO-VA/pull/1#issuecomment-7381308120)** *(mechanism demonstration on our fork, not external third-party adoption)*. Usage:
+
+    ```yaml
+    - uses: actions/checkout@v4
+      with: { fetch-depth: 0 }
+    - uses: vkk28/Branch-Witness@v1
+      with: { fail-on-regression: "true", post-comment: "true" }
+    ```
+- **Verified patched `.xlsx` download.** `branchwitness repair form.xlsx --write fixed.xlsx` and TriageWitness's *Check one form* → *Download Patched .xlsx (For Owner Review)* rewrite only the edited question's `relevant` cell in the survey worksheet. All other sheets, shared strings, styles, formulas and translations are copied byte-for-byte. Before anything is written or offered for download, four checks must pass:
+  - the new bytes compile with rxform;
+  - the compiled XForm differs from the original only in that one attribute;
+  - the 3-check gate passes against the original workbook;
+  - the Check 2 interview replays in the real engines.
+
+  On WHO v2.0, openpyxl and pyxform 4.5.0 independently show exactly one changed cell (`D386`).
+- **CI:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs install, WASM asset preparation, build, the boundary check, all tests, and CLI `scan` / `gate` / `repair` smoke checks on every push and pull request.
+
+</details>
 
 ---
 
